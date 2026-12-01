@@ -11,6 +11,8 @@ partial:
 builds:
   - id: build-linux
     main: .
+    tags:
+      - netgo
     binary: webscan
     ldflags:
       - -s -w

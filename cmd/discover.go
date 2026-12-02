@@ -43,7 +43,15 @@ func (a *WebScan) InitDiscoverCommand() {
 			if err := a.RootCmd.PersistentPreRunE(cmd, args); err != nil {
 				return err
 			}
-			return configureDiscoverClientCertificate(cmd)
+			if err := configureDiscoverClientCertificate(cmd); err != nil {
+				a.OutputSignal.AddError(err)
+				// Cobra skips post-run hooks on pre-run errors, so emit the error signal here.
+				if a.RootCmd.PersistentPostRunE != nil {
+					return errors.Join(err, a.RootCmd.PersistentPostRunE(cmd, args))
+				}
+				return err
+			}
+			return nil
 		},
 	}
 

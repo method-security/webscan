@@ -25,6 +25,20 @@ type ClientCertificate struct {
 
 // WithClientCertificate decodes the PKCS#12 bundle once, without writing any secret to disk.
 func WithClientCertificate(ctx context.Context, encoded, password string, targets []string) (context.Context, error) {
+	origins := make(map[string]struct{})
+	for _, target := range targets {
+		if !strings.HasPrefix(strings.ToLower(target), "https://") {
+			return nil, errors.New("client certificate authentication requires an explicit https:// target; HTTP and scheme-less targets are not supported")
+		}
+		origin, err := httpsOrigin(target)
+		if err != nil {
+			return nil, err
+		}
+		origins[origin] = struct{}{}
+	}
+	if len(origins) == 0 {
+		return nil, errors.New("client certificate authentication requires an explicit https:// target")
+	}
 	bundle, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(encoded), ""))
 	if err != nil || len(bundle) == 0 {
 		return nil, errors.New("--client-p12-base64 must contain a non-empty base64-encoded PKCS#12 bundle")
@@ -48,20 +62,7 @@ func WithClientCertificate(ctx context.Context, encoded, password string, target
 	if err != nil {
 		return nil, errors.New("client PKCS#12 certificate and private key do not match or are unsupported")
 	}
-	credential := &ClientCertificate{identity: identity, origins: make(map[string]struct{})}
-	for _, target := range targets {
-		if !strings.Contains(target, "://") {
-			target = "https://" + target
-		}
-		origin, err := httpsOrigin(target)
-		if err != nil {
-			return nil, err
-		}
-		credential.origins[origin] = struct{}{}
-	}
-	if len(credential.origins) == 0 {
-		return nil, errors.New("client certificate authentication requires an explicit HTTPS target")
-	}
+	credential := &ClientCertificate{identity: identity, origins: origins}
 	return context.WithValue(ctx, clientCertificateContextKey{}, credential), nil
 }
 

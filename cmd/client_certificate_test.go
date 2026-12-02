@@ -16,6 +16,8 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -229,7 +231,7 @@ func TestClientCertificateRequiresPrivateKey(t *testing.T) {
 }
 
 func TestClientCertificateOriginScope(t *testing.T) {
-	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{"https://EXAMPLE.com", "second.example.com:8443"})
+	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{"https://EXAMPLE.com", "https://second.example.com:8443"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,5 +318,48 @@ func TestClientCertificateEnvironmentValidation(t *testing.T) {
 		if err == nil {
 			t.Fatal("invalid environment flags accepted")
 		}
+	}
+}
+
+func TestClientCertificateRejectsNonHTTPSTargetsInSignal(t *testing.T) {
+	encoded := clientBundle(t, "")
+	for _, target := range []string{"http://127.0.0.1:1", "example.com", "example.com:443", "//example.com", "ftp://example.com"} {
+		t.Run(target, func(t *testing.T) {
+			targets := []string{target}
+			if _, err := appconfig.WithClientCertificate(context.Background(), encoded, "", targets); err == nil {
+				t.Fatal("non-HTTPS target accepted")
+			}
+			if targets[0] != target {
+				t.Fatal("target was rewritten")
+			}
+			app := NewWebScan("test")
+			app.InitRootCommand()
+			app.InitDiscoverCommand()
+			path := filepath.Join(t.TempDir(), "signal.json")
+			var output bytes.Buffer
+			app.RootCmd.SetOut(&output)
+			app.RootCmd.SetErr(&output)
+			app.RootCmd.SetArgs([]string{"discover", "request", "--target", target, "--client-p12-base64", encoded, "--output", "signal", "--output-file", path})
+			if err := app.RootCmd.Execute(); err == nil {
+				t.Fatal("expected CLI failure")
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var signal struct {
+				Status       int    `json:"status"`
+				ErrorMessage string `json:"error_message"`
+			}
+			if err := json.Unmarshal(data, &signal); err != nil {
+				t.Fatal(err)
+			}
+			if signal.Status != 1 || !strings.Contains(signal.ErrorMessage, "explicit https:// target") {
+				t.Fatalf("missing HTTPS validation error in signal: %s", data)
+			}
+			if strings.Contains(string(data), encoded) {
+				t.Fatal("bundle leaked into signal")
+			}
+		})
 	}
 }

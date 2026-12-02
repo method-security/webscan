@@ -3,6 +3,8 @@ imports:
 types:
   DiscoverWordlistConfig:
     properties:
+      clientCertificateEnvVar: optional<string>
+      clientCertificatePasswordEnvVar: optional<string>
       target: string
       minWordLength: integer
       spiderDepth: integer

@@ -5,6 +5,8 @@ types:
   # Function Config Struct
   DiscoverRouteConfig:
     properties:
+      clientCertificateEnvVar: optional<string>
+      clientCertificatePasswordEnvVar: optional<string>
       target: string
       collectStaticAssets: boolean
       ignoreCrossDomainRoutes: boolean

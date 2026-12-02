@@ -39,6 +39,8 @@ types:
   # Function Config Struct
   DiscoverWitnessConfig:
     properties:
+      clientCertificateEnvVar: optional<string>
+      clientCertificatePasswordEnvVar: optional<string>
       target: string
       responseCodes: string
       screenshot: boolean

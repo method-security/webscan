@@ -4,7 +4,10 @@ import (
 	// Standard
 	"context"
 	"fmt"
+	"strings"
 	"time"
+
+	internalconfig "github.com/Method-Security/webscan/internal/config"
 
 	// Generated
 	common "github.com/Method-Security/webscan/generated/go/common"
@@ -70,6 +73,19 @@ func sendRequestWithProtocol(ctx context.Context, target string, protocol string
 // If a specific protocol is set in config, only that protocol is used
 // Otherwise, attempts both HTTPS and HTTP protocols for backward compatibility
 func sendRequests(ctx context.Context, target string, config *discover.DiscoverProbeConfig, browserbaseSecrets *common.BrowserbaseRequestSecrets) ([]*common.HttpRequestResponse, []string) {
+	if internalconfig.GetClientCertificate(ctx) != nil {
+		if strings.HasPrefix(strings.ToLower(target), "http://") {
+			return nil, nil
+		}
+		if config.Protocol != nil && *config.Protocol == common.WebProtocolHttp {
+			return nil, []string{"client certificate authentication requires HTTPS probing"}
+		}
+		response, err := sendRequestWithProtocol(ctx, target, "https", config, browserbaseSecrets)
+		if err != nil {
+			return nil, []string{err.Error()}
+		}
+		return []*common.HttpRequestResponse{response}, nil
+	}
 	httpRequestResponses := []*common.HttpRequestResponse{}
 	var httpErr, httpsErr error
 

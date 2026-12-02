@@ -245,3 +245,50 @@ func TestClientCertificateOriginScope(t *testing.T) {
 		}
 	}
 }
+
+func TestClientCertificateBrowserModesRejected(t *testing.T) {
+	for _, command := range []string{"page", "probe", "route", "witness"} {
+		for _, method := range []string{"HEADLESS", "BROWSERBASE"} {
+			t.Run(command+method, func(t *testing.T) {
+				_, _, err := executeDiscover(t, command, "--request-method", method, "--client-p12-base64", "unused")
+				if err == nil || !strings.Contains(err.Error(), "require --request-method STANDARD") {
+					t.Fatalf("expected unsupported browser mode error, got %v", err)
+				}
+			})
+		}
+		_, help, err := executeDiscover(t, command, "--help")
+		if err != nil || !strings.Contains(help, "browserbase") {
+			t.Fatalf("Browserbase missing from CLI: %v", err)
+		}
+	}
+}
+
+func TestClientCertificateEnvironment(t *testing.T) {
+	password := " environment password "
+	t.Setenv("WEBSCAN_CLIENT_P12_BASE64", clientBundle(t, password))
+	t.Setenv("WEBSCAN_CLIENT_P12_PASSWORD", password)
+	var authenticated atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authenticated.Add(1)
+		_, _ = io.WriteString(w, "authenticated")
+	}))
+	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+	server.StartTLS()
+	defer server.Close()
+	_, _, err := executeDiscover(t, "request", "--target", server.URL, "--client-p12-from-env", "--retries", "0")
+	if err != nil || authenticated.Load() != 1 {
+		t.Fatalf("environment identity failed: %v", err)
+	}
+	_, _, err = executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64", "invalid!")
+	if err == nil || !strings.Contains(err.Error(), "base64-encoded") {
+		t.Fatalf("explicit flag did not override environment: %v", err)
+	}
+}
+
+func TestClientCertificateRequiredEnvironmentMissing(t *testing.T) {
+	t.Setenv("WEBSCAN_CLIENT_P12_BASE64", "")
+	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-p12-from-env")
+	if err == nil {
+		t.Fatal("empty environment identity accepted")
+	}
+}

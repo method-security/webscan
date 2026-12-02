@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"strings"
 
 	"github.com/Method-Security/webscan/internal/config"
@@ -9,6 +10,10 @@ import (
 )
 
 func configureDiscoverClientCertificate(cmd *cobra.Command) error {
+	fromEnvironment, err := cmd.Flags().GetBool("client-p12-from-env")
+	if err != nil {
+		return err
+	}
 	encoded, err := cmd.Flags().GetString("client-p12-base64")
 	if err != nil {
 		return err
@@ -17,8 +22,19 @@ func configureDiscoverClientCertificate(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	if !cmd.Flags().Changed("client-p12-base64") {
-		if cmd.Flags().Changed("client-p12-password") {
+	bundleProvided := cmd.Flags().Changed("client-p12-base64")
+	if !bundleProvided {
+		encoded, bundleProvided = os.LookupEnv("WEBSCAN_CLIENT_P12_BASE64")
+	}
+	passwordProvided := cmd.Flags().Changed("client-p12-password")
+	if !passwordProvided {
+		password, passwordProvided = os.LookupEnv("WEBSCAN_CLIENT_P12_PASSWORD")
+	}
+	if !bundleProvided {
+		if fromEnvironment {
+			return errors.New("--client-p12-from-env requires WEBSCAN_CLIENT_P12_BASE64")
+		}
+		if passwordProvided {
 			return errors.New("--client-p12-password requires --client-p12-base64")
 		}
 		return nil

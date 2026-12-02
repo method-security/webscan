@@ -39,6 +39,12 @@ types:
   # Function Config Struct
   DiscoverWitnessConfig:
     properties:
+      clientP12Base64EnvVar:
+        type: optional<string>
+        docs: Name of the environment variable supplying the PKCS#12 bundle, never its contents.
+      clientP12PasswordEnvVar:
+        type: optional<string>
+        docs: Name of the environment variable supplying the bundle password, never its contents.
       target: string
       responseCodes: string
       screenshot: boolean

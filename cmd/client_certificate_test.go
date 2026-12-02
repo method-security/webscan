@@ -265,8 +265,9 @@ func TestClientCertificateBrowserModesRejected(t *testing.T) {
 
 func TestClientCertificateEnvironment(t *testing.T) {
 	password := " environment password "
-	t.Setenv("WEBSCAN_CLIENT_P12_BASE64", clientBundle(t, password))
-	t.Setenv("WEBSCAN_CLIENT_P12_PASSWORD", password)
+	encoded := clientBundle(t, password)
+	t.Setenv("TEST_CLIENT_BUNDLE", encoded)
+	t.Setenv("TEST_CLIENT_PASSWORD", password)
 	var authenticated atomic.Int32
 	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authenticated.Add(1)
@@ -275,20 +276,45 @@ func TestClientCertificateEnvironment(t *testing.T) {
 	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
 	defer server.Close()
-	_, _, err := executeDiscover(t, "request", "--target", server.URL, "--client-p12-from-env", "--retries", "0")
+	app, _, err := executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE", "--client-p12-password-env-var", "TEST_CLIENT_PASSWORD", "--retries", "0")
 	if err != nil || authenticated.Load() != 1 {
 		t.Fatalf("environment identity failed: %v", err)
 	}
+	report := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
+	if report.Config.ClientP12Base64EnvVar == nil || *report.Config.ClientP12Base64EnvVar != "TEST_CLIENT_BUNDLE" || report.Config.ClientP12PasswordEnvVar == nil || *report.Config.ClientP12PasswordEnvVar != "TEST_CLIENT_PASSWORD" {
+		t.Fatal("signal did not record environment-variable names")
+	}
+	serialized, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(serialized), password) || strings.Contains(string(serialized), encoded) {
+		t.Fatal("credential leaked into signal")
+	}
 	_, _, err = executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64", "invalid!")
 	if err == nil || !strings.Contains(err.Error(), "base64-encoded") {
-		t.Fatalf("explicit flag did not override environment: %v", err)
+		t.Fatalf("explicit value was not validated: %v", err)
 	}
 }
 
 func TestClientCertificateRequiredEnvironmentMissing(t *testing.T) {
-	t.Setenv("WEBSCAN_CLIENT_P12_BASE64", "")
-	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-p12-from-env")
+	t.Setenv("TEST_CLIENT_BUNDLE", "")
+	t.Setenv("TEST_CLIENT_PASSWORD", "")
+	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE", "--client-p12-password-env-var", "TEST_CLIENT_PASSWORD")
 	if err == nil {
 		t.Fatal("empty environment identity accepted")
+	}
+}
+
+func TestClientCertificateEnvironmentValidation(t *testing.T) {
+	for _, args := range [][]string{
+		{"--client-p12-base64-env-var", ""},
+		{"--client-p12-base64-env-var", "WEBSCAN_TEST_UNSET_IDENTITY"},
+		{"--client-p12-base64", "value", "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE"},
+	} {
+		_, _, err := executeDiscover(t, append([]string{"request", "--target", "https://example.com"}, args...)...)
+		if err == nil {
+			t.Fatal("invalid environment flags accepted")
+		}
 	}
 }

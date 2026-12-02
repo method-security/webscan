@@ -10,32 +10,17 @@ import (
 )
 
 func configureDiscoverClientCertificate(cmd *cobra.Command) error {
-	fromEnvironment, err := cmd.Flags().GetBool("client-p12-from-env")
+	encoded, bundleProvided, err := clientCertificateValue(cmd, "client-p12-base64", "client-p12-base64-env-var")
 	if err != nil {
 		return err
 	}
-	encoded, err := cmd.Flags().GetString("client-p12-base64")
+	password, passwordProvided, err := clientCertificateValue(cmd, "client-p12-password", "client-p12-password-env-var")
 	if err != nil {
 		return err
-	}
-	password, err := cmd.Flags().GetString("client-p12-password")
-	if err != nil {
-		return err
-	}
-	bundleProvided := cmd.Flags().Changed("client-p12-base64")
-	if !bundleProvided {
-		encoded, bundleProvided = os.LookupEnv("WEBSCAN_CLIENT_P12_BASE64")
-	}
-	passwordProvided := cmd.Flags().Changed("client-p12-password")
-	if !passwordProvided {
-		password, passwordProvided = os.LookupEnv("WEBSCAN_CLIENT_P12_PASSWORD")
 	}
 	if !bundleProvided {
-		if fromEnvironment {
-			return errors.New("--client-p12-from-env requires WEBSCAN_CLIENT_P12_BASE64")
-		}
 		if passwordProvided {
-			return errors.New("--client-p12-password requires --client-p12-base64")
+			return errors.New("--client-p12-password requires --client-p12-base64 or --client-p12-base64-env-var")
 		}
 		return nil
 	}
@@ -80,4 +65,44 @@ func configureDiscoverClientCertificate(cmd *cobra.Command) error {
 	}
 	cmd.SetContext(ctx)
 	return nil
+}
+
+// clientCertificateValue resolves an explicit value or a named environment variable.
+func clientCertificateValue(cmd *cobra.Command, valueFlag, envFlag string) (string, bool, error) {
+	value, err := cmd.Flags().GetString(valueFlag)
+	if err != nil {
+		return "", false, err
+	}
+	name, err := cmd.Flags().GetString(envFlag)
+	if err != nil {
+		return "", false, err
+	}
+	if cmd.Flags().Changed(valueFlag) && cmd.Flags().Changed(envFlag) {
+		return "", false, errors.New("client certificate value and environment-variable flags are mutually exclusive")
+	}
+	if cmd.Flags().Changed(envFlag) {
+		if name == "" {
+			return "", false, errors.New("client certificate environment-variable name must not be empty")
+		}
+		resolved, exists := os.LookupEnv(name)
+		if !exists {
+			return "", false, errors.New("client certificate environment variable is not set")
+		}
+		return resolved, true, nil
+	}
+	return value, cmd.Flags().Changed(valueFlag), nil
+}
+
+// Only variable names, never their secret contents, belong in report configs.
+func clientCertificateEnvironmentNames(cmd *cobra.Command) (*string, *string) {
+	var bundle, password *string
+	if cmd.Flags().Changed("client-p12-base64-env-var") {
+		name, _ := cmd.Flags().GetString("client-p12-base64-env-var")
+		bundle = &name
+	}
+	if cmd.Flags().Changed("client-p12-password-env-var") {
+		name, _ := cmd.Flags().GetString("client-p12-password-env-var")
+		password = &name
+	}
+	return bundle, password
 }

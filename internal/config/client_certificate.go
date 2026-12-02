@@ -25,8 +25,20 @@ type ClientCertificate struct {
 
 // WithClientCertificate decodes the PKCS#12 bundle once, without writing any secret to disk.
 func WithClientCertificate(ctx context.Context, encoded, password string, targets []string) (context.Context, error) {
+	return withClientCertificate(ctx, encoded, password, targets, false)
+}
+
+// WithProbeClientCertificate scopes the identity to HTTPS targets; probe skips HTTP targets.
+func WithProbeClientCertificate(ctx context.Context, encoded, password string, targets []string) (context.Context, error) {
+	return withClientCertificate(ctx, encoded, password, targets, true)
+}
+
+func withClientCertificate(ctx context.Context, encoded, password string, targets []string, probe bool) (context.Context, error) {
 	origins := make(map[string]struct{})
 	for _, target := range targets {
+		if probe && strings.HasPrefix(strings.ToLower(target), "http://") {
+			continue
+		}
 		if !strings.HasPrefix(strings.ToLower(target), "https://") {
 			return nil, errors.New("client certificate authentication requires an explicit https:// target; HTTP and scheme-less targets are not supported")
 		}

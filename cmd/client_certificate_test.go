@@ -387,11 +387,11 @@ func TestProbeClientCertificateSkipsHTTPTargets(t *testing.T) {
 	if len(report.Errors) != 0 || httpRequests.Load() != 0 || httpsRequests.Load() == 0 {
 		t.Fatalf("unexpected probe results: HTTP=%d HTTPS=%d errors=%v", httpRequests.Load(), httpsRequests.Load(), report.Errors)
 	}
-	if len(report.Config.Targets) != 1 || report.Config.Targets[0] != httpsServer.URL {
-		t.Fatalf("HTTP target was not skipped: %v", report.Config.Targets)
+	if len(report.Config.Targets) != 2 || report.Config.Targets[0] != httpServer.URL {
+		t.Fatalf("original targets were changed: %v", report.Config.Targets)
 	}
 	app, _, err = executeDiscover(t, "probe", "--targets", httpServer.URL, "--client-p12-base64", encoded)
-	if err == nil || app.OutputSignal.Status != 1 || app.OutputSignal.ErrorMessage == nil || !strings.Contains(*app.OutputSignal.ErrorMessage, "no targets remain") {
+	if err == nil || app.OutputSignal.Status != 1 || app.OutputSignal.ErrorMessage == nil || !strings.Contains(*app.OutputSignal.ErrorMessage, "explicit https:// target") {
 		t.Fatalf("expected signal error for HTTP-only input: %v", err)
 	}
 	_, _, err = executeDiscover(t, "probe", "--targets", httpServer.URL, "--protocol", "HTTP", "--retries", "0")

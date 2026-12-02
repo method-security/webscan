@@ -23,8 +23,8 @@ types:
 
   DiscoverRequestConfig:
     properties:
-      clientP12Base64EnvVar: optional<string>
-      clientP12PasswordEnvVar: optional<string>
+      clientCertificateEnvVar: optional<string>
+      clientCertificatePasswordEnvVar: optional<string>
       target: string
       httpMethod: http.HttpMethod
       headers: optional<map<string, string>>

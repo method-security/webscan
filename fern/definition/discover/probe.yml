@@ -6,8 +6,8 @@ types:
   # Config Struct
   DiscoverProbeConfig:
     properties:
-      clientP12Base64EnvVar: optional<string>
-      clientP12PasswordEnvVar: optional<string>
+      clientCertificateEnvVar: optional<string>
+      clientCertificatePasswordEnvVar: optional<string>
       targets: list<string>
       protocol: optional<http.WebProtocol>
       maxRedirects: integer

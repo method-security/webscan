@@ -4,6 +4,7 @@ import (
 	// Standard
 	"bytes"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 	"github.com/Method-Security/pkg/httpclient"
 	// Generated
 	common "github.com/Method-Security/webscan/generated/go/common"
+	appconfig "github.com/Method-Security/webscan/internal/config"
+
 	// Utils
 	utils "github.com/Method-Security/webscan/utils"
 	requesthelpers "github.com/Method-Security/webscan/utils/request/helpers"
@@ -29,16 +32,24 @@ type reusableClientContextKey struct{}
 // requests with the same transport settings can reuse connections instead of creating a new
 // transport for every request.
 func WithReusableClient(ctx context.Context, config common.SendHttpRequestConfig) context.Context {
-	return context.WithValue(ctx, reusableClientContextKey{}, newHTTPClient(config))
+	return context.WithValue(ctx, reusableClientContextKey{}, newHTTPClient(ctx, config))
 }
 
 func SendHTTPRequest(ctx context.Context, url string, headers map[string]string, bodyReader io.Reader, config common.SendHttpRequestConfig) (*http.Response, []string, error) {
 	log := svc1log.FromContext(ctx)
 	log.Debug("Sending request", svc1log.SafeParam("url", url), svc1log.SafeParam("maxRedirects", config.MaxRedirects))
+	if appconfig.GetClientCertificate(ctx) != nil && config.HttpProxy != nil {
+		proxyURL, err := neturl.Parse(*config.HttpProxy)
+		if err == nil && proxyURL.Scheme == "https" {
+			// Go also uses TLSClientConfig for the proxy handshake. Do not present the
+			// target identity to an HTTPS proxy that requests a client certificate.
+			return nil, nil, fmt.Errorf("client certificate authentication does not support HTTPS proxies; use an HTTP CONNECT or SOCKS proxy")
+		}
+	}
 
 	client := clientFromContext(ctx)
 	if client == nil {
-		client = newHTTPClient(config)
+		client = newHTTPClient(ctx, config)
 	}
 
 	// Initialize Redirect Chain
@@ -88,6 +99,9 @@ func SendHTTPRequest(ctx context.Context, url string, headers map[string]string,
 	}
 
 	for redirects := 0; redirects <= config.MaxRedirects; redirects++ {
+		if credential := appconfig.GetClientCertificate(ctx); credential != nil && !credential.Allows(currentURL) {
+			return nil, redirectChain, fmt.Errorf("client certificate request blocked: destination is outside the explicit HTTPS targets")
+		}
 		var reqBody io.Reader
 		if bodyBuffer != nil {
 			reqBody = bytes.NewReader(bodyBuffer.Bytes())
@@ -203,11 +217,21 @@ func clientFromContext(ctx context.Context) *httpclient.Client {
 	return client
 }
 
-func newHTTPClient(config common.SendHttpRequestConfig) *httpclient.Client {
+func newHTTPClient(ctx context.Context, config common.SendHttpRequestConfig) *httpclient.Client {
 	options := []httpclient.Option{
 		httpclient.WithTimeout(time.Duration(config.Timeout) * time.Second),
 		httpclient.WithTLSVerify(config.VerifyTls),
 		httpclient.WithMaxRedirects(0),
+	}
+	if credential := appconfig.GetClientCertificate(ctx); credential != nil {
+		options = append(options, httpclient.WithTransport(&http.Transport{
+			ForceAttemptHTTP2: true,
+			TLSClientConfig: &tls.Config{
+				MinVersion:         tls.VersionTLS12,
+				InsecureSkipVerify: !config.VerifyTls, //nolint:gosec // configurable by caller
+				Certificates:       []tls.Certificate{credential.TLSIdentity()},
+			},
+		}))
 	}
 
 	if config.HttpProxy != nil && *config.HttpProxy != "" {

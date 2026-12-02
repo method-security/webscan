@@ -39,10 +39,18 @@ func (a *WebScan) InitDiscoverCommand() {
 		Use:   "discover",
 		Short: "Perform various discovery scans",
 		Long:  `Perform various discovery scans to identify web applications, directories, routes, and static assets.`,
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if err := a.RootCmd.PersistentPreRunE(cmd, args); err != nil {
+				return err
+			}
+			return configureDiscoverClientCertificate(cmd)
+		},
 	}
 
 	// General Discover Flags
 	discoverCmd.PersistentFlags().Bool("ignore-cross-domain-redirects", true, "If true, do not follow redirects to a different domain and treat them as errors")
+	discoverCmd.PersistentFlags().String("client-p12-base64", "", "Base64-encoded PKCS#12 client identity; standard HTTP modes only, scoped to explicit HTTPS targets")
+	discoverCmd.PersistentFlags().String("client-p12-password", "", "Password for the PKCS#12 client identity (optional; sensitive)")
 
 	// Application Command
 	discoverApplicationCmd := &cobra.Command{

@@ -363,3 +363,39 @@ func TestClientCertificateRejectsNonHTTPSTargetsInSignal(t *testing.T) {
 		})
 	}
 }
+
+func TestProbeClientCertificateSkipsHTTPTargets(t *testing.T) {
+	var httpRequests, httpsRequests atomic.Int32
+	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpRequests.Add(1)
+		_, _ = io.WriteString(w, "plain HTTP")
+	}))
+	defer httpServer.Close()
+	httpsServer := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpsRequests.Add(1)
+		_, _ = io.WriteString(w, "authenticated")
+	}))
+	httpsServer.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+	httpsServer.StartTLS()
+	defer httpsServer.Close()
+	encoded := clientBundle(t, "")
+	app, _, err := executeDiscover(t, "probe", "--targets", httpServer.URL+","+httpsServer.URL, "--client-p12-base64", encoded, "--retries", "0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := app.OutputSignal.Content.(*discover.DiscoverProbeReport)
+	if len(report.Errors) != 0 || httpRequests.Load() != 0 || httpsRequests.Load() == 0 {
+		t.Fatalf("unexpected probe results: HTTP=%d HTTPS=%d errors=%v", httpRequests.Load(), httpsRequests.Load(), report.Errors)
+	}
+	if len(report.Config.Targets) != 1 || report.Config.Targets[0] != httpsServer.URL {
+		t.Fatalf("HTTP target was not skipped: %v", report.Config.Targets)
+	}
+	app, _, err = executeDiscover(t, "probe", "--targets", httpServer.URL, "--client-p12-base64", encoded)
+	if err == nil || app.OutputSignal.Status != 1 || app.OutputSignal.ErrorMessage == nil || !strings.Contains(*app.OutputSignal.ErrorMessage, "no targets remain") {
+		t.Fatalf("expected signal error for HTTP-only input: %v", err)
+	}
+	_, _, err = executeDiscover(t, "probe", "--targets", httpServer.URL, "--protocol", "HTTP", "--retries", "0")
+	if err != nil || httpRequests.Load() == 0 {
+		t.Fatalf("ordinary HTTP probing was changed: %v", err)
+	}
+}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Method-Security/webscan/internal/config"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 func configureDiscoverClientCertificate(cmd *cobra.Command) error {
@@ -48,6 +49,19 @@ func configureDiscoverClientCertificate(cmd *cobra.Command) error {
 		return err
 	}
 	if cmd.Name() == "probe" {
+		filteredTargets := make([]string, 0, len(targets))
+		for _, target := range targets {
+			if !strings.HasPrefix(strings.ToLower(target), "http://") {
+				filteredTargets = append(filteredTargets, target)
+			}
+		}
+		if len(filteredTargets) == 0 {
+			return errors.New("no targets remain after skipping HTTP targets for client certificate authentication")
+		}
+		if err := cmd.Flags().Lookup("targets").Value.(pflag.SliceValue).Replace(filteredTargets); err != nil {
+			return err
+		}
+		targets = filteredTargets
 		protocol, err := cmd.Flags().GetString("protocol")
 		if err != nil {
 			return err

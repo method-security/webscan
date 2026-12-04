@@ -63,8 +63,9 @@ This bridge does not provide client-certificate authentication for WebSockets.
 Nuclei's client-certificate path currently rejects proxy configurations and overriding
 HTTP/2/TLS-impersonation configurations. Other local HTTP paths support HTTP CONNECT
 and SOCKS proxies where their command supports proxies; HTTPS proxies are rejected
-with a client identity. Nuclei retains its existing server-certificate verification
-behavior; other commands use their `--verify-tls` setting independently of client auth.
+with a client identity. Nuclei verifies server certificates against the system trust store when a client identity
+is supplied; private server CAs must be trusted by the host. Other commands use their
+`--verify-tls` setting independently of client auth.
 
 ## Available Commands
 

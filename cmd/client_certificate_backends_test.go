@@ -3,13 +3,16 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -51,6 +54,17 @@ func TestClientCertificateAllCommandsInheritFlags(t *testing.T) {
 }
 
 func TestNucleiClientCertificateHTTPAndRaw(t *testing.T) {
+	// Isolate the test CA from the rest of the suite and the host trust store.
+	if os.Getenv("WEBSCAN_NUCLEI_TEST_CA") == "" {
+		for _, trust := range []string{"trusted", "untrusted"} {
+			command := exec.Command(os.Args[0], "-test.run=^TestNucleiClientCertificateHTTPAndRaw$", "-test.v")
+			command.Env = append(os.Environ(), "WEBSCAN_NUCLEI_TEST_CA="+trust, "GODEBUG=x509usefallbackroots=1")
+			if output, err := command.CombinedOutput(); err != nil {
+				t.Fatalf("Nuclei mTLS subprocess failed: %v\n%s", err, output)
+			}
+		}
+		return
+	}
 	var authenticated, escaped atomic.Int32
 	other := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		escaped.Add(1)
@@ -67,9 +81,34 @@ func TestNucleiClientCertificateHTTPAndRaw(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, "mtls-ok")
 	}))
-	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+	serverPEM := clientPEM(t)
+	serverIdentity, err := tls.X509KeyPair([]byte(serverPEM), []byte(serverPEM))
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificate, err := x509.ParseCertificate(serverIdentity.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificate.DNSNames = []string{"localhost"}
+	certificate.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+	certificate.IsCA = true
+	certificate.BasicConstraintsValid = true
+	certificate.KeyUsage |= x509.KeyUsageCertSign
+	serverIdentity.Certificate[0], err = x509.CreateCertificate(rand.Reader, certificate, certificate, certificate.PublicKey, serverIdentity.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serverIdentity.Leaf = nil
+	server.TLS = &tls.Config{Certificates: []tls.Certificate{serverIdentity}, ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
 	defer server.Close()
+	server.URL = strings.Replace(server.URL, "127.0.0.1", "localhost", 1)
+	roots := x509.NewCertPool()
+	if os.Getenv("WEBSCAN_NUCLEI_TEST_CA") == "trusted" {
+		roots.AddCert(server.Certificate())
+	}
+	x509.SetFallbackRoots(roots)
 	ctx, err := appconfig.WithPEMClientCertificate(context.Background(), clientPEM(t), []string{server.URL})
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +126,12 @@ func TestNucleiClientCertificateHTTPAndRaw(t *testing.T) {
 			Timeout:    5, GlobalTimeout: 20, Threads: 1,
 		}
 		results, err := nucleirunner.Run(ctx, cfg, nucleireport.NewBuilder(cfg.Targets, false))
+		if os.Getenv("WEBSCAN_NUCLEI_TEST_CA") == "untrusted" {
+			if authenticated.Load() != 0 || len(results) != 0 {
+				t.Fatalf("raw=%v: untrusted server was accepted", raw)
+			}
+			continue
+		}
 		if err != nil {
 			t.Fatalf("raw=%v: %v", raw, err)
 		}

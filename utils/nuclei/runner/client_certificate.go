@@ -38,10 +38,8 @@ func configureClientCertificate(ctx context.Context, eng *nucleilib.NucleiEngine
 	dialOptions.DisableZtlsFallback = true
 	dialOptions.NetworkPolicy = dialers.NetworkPolicy
 	dialOptions.TLSConfig = &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		// Nuclei's scanner does not verify server certificates by default.
-		InsecureSkipVerify: true, //nolint:gosec
-		Certificates:       []tls.Certificate{credential.TLSIdentity()},
+		MinVersion:   tls.VersionTLS12,
+		Certificates: []tls.Certificate{credential.TLSIdentity()},
 	}
 	dialOptions.OnValidateTarget = func(hostname, _ string, port string) error {
 		if !credential.Allows("https://" + net.JoinHostPort(hostname, port)) {

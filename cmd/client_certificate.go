@@ -10,17 +10,17 @@ import (
 )
 
 func configureDiscoverClientCertificate(cmd *cobra.Command) error {
-	encoded, bundleProvided, err := clientCertificateValue(cmd, "client-p12-base64", "client-certificate-env-var")
+	encoded, bundleProvided, err := clientCertificateValue(cmd, "client-p12-base64", "client-p12-base64-env-var")
 	if err != nil {
 		return err
 	}
-	password, passwordProvided, err := clientCertificateValue(cmd, "client-p12-password", "client-certificate-password-env-var")
+	password, passwordProvided, err := clientCertificateValue(cmd, "client-p12-password", "client-p12-password-env-var")
 	if err != nil {
 		return err
 	}
 	if !bundleProvided {
 		if passwordProvided {
-			return errors.New("--client-p12-password requires --client-p12-base64 or --client-certificate-env-var")
+			return errors.New("--client-p12-password requires --client-p12-base64 or --client-p12-base64-env-var")
 		}
 		return nil
 	}
@@ -88,12 +88,12 @@ func clientCertificateValue(cmd *cobra.Command, valueFlag, envFlag string) (stri
 // Only variable names, never their secret contents, belong in report configs.
 func clientCertificateEnvironmentNames(cmd *cobra.Command) (*string, *string) {
 	var bundle, password *string
-	if cmd.Flags().Changed("client-certificate-env-var") {
-		name, _ := cmd.Flags().GetString("client-certificate-env-var")
+	if cmd.Flags().Changed("client-p12-base64-env-var") {
+		name, _ := cmd.Flags().GetString("client-p12-base64-env-var")
 		bundle = &name
 	}
-	if cmd.Flags().Changed("client-certificate-password-env-var") {
-		name, _ := cmd.Flags().GetString("client-certificate-password-env-var")
+	if cmd.Flags().Changed("client-p12-password-env-var") {
+		name, _ := cmd.Flags().GetString("client-p12-password-env-var")
 		password = &name
 	}
 	return bundle, password

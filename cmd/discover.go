@@ -57,10 +57,10 @@ func (a *WebScan) InitDiscoverCommand() {
 
 	// General Discover Flags
 	discoverCmd.PersistentFlags().Bool("ignore-cross-domain-redirects", true, "If true, do not follow redirects to a different domain and treat them as errors")
-	discoverCmd.PersistentFlags().String("client-p12-base64", "", "Base64-encoded PKCS#12 client identity; standard HTTP modes only, scoped to explicit HTTPS targets")
+	discoverCmd.PersistentFlags().String("client-p12-base64", "", "Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets")
 	discoverCmd.PersistentFlags().String("client-p12-password", "", "Password for the PKCS#12 client identity (optional; sensitive)")
-	discoverCmd.PersistentFlags().String("client-certificate-env-var", "", "Name of the environment variable containing the base64-encoded PKCS#12 client identity")
-	discoverCmd.PersistentFlags().String("client-certificate-password-env-var", "", "Name of the environment variable containing the PKCS#12 password (optional)")
+	discoverCmd.PersistentFlags().String("client-p12-base64-env-var", "", "Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key")
+	discoverCmd.PersistentFlags().String("client-p12-password-env-var", "", "Name of the environment variable containing the PKCS#12 password (optional)")
 
 	// Application Command
 	discoverApplicationCmd := &cobra.Command{

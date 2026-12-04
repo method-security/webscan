@@ -278,7 +278,7 @@ func TestClientCertificateEnvironment(t *testing.T) {
 	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
 	defer server.Close()
-	app, _, err := executeDiscover(t, "request", "--target", server.URL, "--client-certificate-env-var", "TEST_CLIENT_BUNDLE", "--client-certificate-password-env-var", "TEST_CLIENT_PASSWORD", "--retries", "0")
+	app, _, err := executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE", "--client-p12-password-env-var", "TEST_CLIENT_PASSWORD", "--retries", "0")
 	if err != nil || authenticated.Load() != 1 {
 		t.Fatalf("environment identity failed: %v", err)
 	}
@@ -302,7 +302,7 @@ func TestClientCertificateEnvironment(t *testing.T) {
 func TestClientCertificateRequiredEnvironmentMissing(t *testing.T) {
 	t.Setenv("TEST_CLIENT_BUNDLE", "")
 	t.Setenv("TEST_CLIENT_PASSWORD", "")
-	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-certificate-env-var", "TEST_CLIENT_BUNDLE", "--client-certificate-password-env-var", "TEST_CLIENT_PASSWORD")
+	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE", "--client-p12-password-env-var", "TEST_CLIENT_PASSWORD")
 	if err == nil {
 		t.Fatal("empty environment identity accepted")
 	}
@@ -310,9 +310,9 @@ func TestClientCertificateRequiredEnvironmentMissing(t *testing.T) {
 
 func TestClientCertificateEnvironmentValidation(t *testing.T) {
 	for _, args := range [][]string{
-		{"--client-certificate-env-var", ""},
-		{"--client-certificate-env-var", "WEBSCAN_TEST_UNSET_IDENTITY"},
-		{"--client-p12-base64", "value", "--client-certificate-env-var", "TEST_CLIENT_BUNDLE"},
+		{"--client-p12-base64-env-var", ""},
+		{"--client-p12-base64-env-var", "WEBSCAN_TEST_UNSET_IDENTITY"},
+		{"--client-p12-base64", "value", "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE"},
 	} {
 		_, _, err := executeDiscover(t, append([]string{"request", "--target", "https://example.com"}, args...)...)
 		if err == nil {

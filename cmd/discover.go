@@ -355,6 +355,7 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate a report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
 			rep, err := discoverdirectory.RunDirectoryDiscovery(cmd.Context(), config)
 			if err != nil {
 				a.OutputSignal.AddError(err)

@@ -1801,6 +1801,25 @@ Global<span class="w"> </span>Flags:
 <h3 id="javascript">JavaScript<a class="headerlink" href="#javascript" title="Permanent link">#</a></h3>
 <div class="highlight"><pre><span></span><code>webscan<span class="w"> </span>enumerate<span class="w"> </span>javascript<span class="w"> </span>--targets<span class="w"> </span>https://example.com
 </code></pre></div>
+<p>For applications requiring mutual TLS, you can supply one combined PEM value containing
+the client certificate, optional chain certificates, and its matching <strong>unencrypted</strong>
+private key. Place the client certificate before any chain certificates. The private
+key block can appear before or after the certificates.</p>
+<div class="highlight"><pre><span></span><code>webscan<span class="w"> </span>enumerate<span class="w"> </span>javascript<span class="w"> </span>--targets<span class="w"> </span>https://example.com<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--client-pem-env-var<span class="w"> </span>WEBSCAN_CLIENT_PEM
+</code></pre></div>
+<p><code>WEBSCAN_CLIENT_PEM</code> must contain the actual multiline PEM text, not a file path or an
+extra base64 encoding. Alternatively, pass that text directly with <code>--client-pem</code>.
+These two flags are mutually exclusive. Encrypted PEM private keys are not supported. The report records only
+<code>clientPemEnvVar</code> when the environment-variable flag is used. All discovery, enumeration, and pentest commands inherit these same PEM flags; see
+<a href="index.html#client-certificates-mutual-tls">client certificates</a> for backend details.</p>
+<p>The credential is decoded in memory and used for pages, bundles, chunks, and optional
+source maps. With a credential active, all targets must explicitly use HTTPS. Requests
+and redirects are restricted to the host-and-port combinations in <code>--targets</code>, including
+discovered scripts: an unlisted CDN origin is blocked. Add a trusted CDN URL to
+<code>--client-certificate-targets</code> only if it should also receive this identity. Reports record only <code>clientPemEnvVar</code>, never the PEM contents.
+<code>--verify-tls</code> independently controls server-certificate verification. HTTPS proxies
+are unsupported with client certificates; HTTP CONNECT and SOCKS proxies are supported.</p>
 <h4 id="help-text_3">Help Text<a class="headerlink" href="#help-text_3" title="Permanent link">#</a></h4>
 <div class="highlight"><pre><span></span><code>webscan<span class="w"> </span>enumerate<span class="w"> </span>javascript<span class="w"> </span>-h
 Analyze<span class="w"> </span>the<span class="w"> </span>JavaScript<span class="w"> </span>an<span class="w"> </span>application<span class="w"> </span>serves,<span class="w"> </span>extracting<span class="w"> </span>API<span class="w"> </span>endpoints,<span class="w"> </span>configuration<span class="w"> </span>and
@@ -1814,6 +1833,8 @@ analyzed<span class="w"> </span>directly.<span class="w"> </span>Lazily-loaded<s
 <span class="s1">Flags:</span>
 <span class="s1">      --analysis-window-bytes int           Bytes of source analyzed per parse (default 262144)</span>
 <span class="s1">      --analysis-window-overlap-bytes int   Bytes each analysis window overlaps the previous one (default 65536)</span>
+<span class="s1">      --client-pem string                    Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets</span>
+<span class="s1">      --client-pem-env-var string            Name of the environment variable containing the combined client PEM text</span>
 <span class="s1">      --cookie stringArray                  Cookie as '</span><span class="nv">name</span><span class="o">=</span>value<span class="s1">' (repeatable)</span>
 <span class="s1">      --fetch-source-maps                   Fetch the source map published beside each artifact, when one is</span>
 <span class="s1">      --follow-chunks                       Resolve and analyze the lazily-loaded chunks the bundle'</span>s<span class="w"> </span>runtime<span class="w"> </span>declares<span class="w"> </span><span class="o">(</span>default<span class="w"> </span><span class="nb">true</span><span class="o">)</span>

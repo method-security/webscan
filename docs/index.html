@@ -620,6 +620,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#client-certificates-mutual-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Client certificates (mutual TLS)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#available-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1084,6 +1095,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#client-certificates-mutual-tls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Client certificates (mutual TLS)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#available-commands" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1159,6 +1181,44 @@
 <span class="w">      </span>--socks-proxy<span class="w"> </span>string<span class="w">   </span>SOCKS<span class="w"> </span>proxy<span class="w"> </span>URL<span class="w"> </span><span class="o">(</span>e.g.,<span class="w"> </span>socks5://proxy.example.com:1080<span class="o">)</span>
 <span class="w">  </span>-v,<span class="w"> </span>--verbose<span class="w">              </span>Verbose<span class="w"> </span>output
 </code></pre></div>
+<h2 id="client-certificates-mutual-tls">Client certificates (mutual TLS)<a class="headerlink" href="#client-certificates-mutual-tls" title="Permanent link">#</a></h2>
+<p>All discovery, enumeration, and pentest commands inherit these authentication flags:</p>
+<ul>
+<li><code>--client-pem</code> / <code>--client-pem-env-var</code>: combined PEM text containing the client
+  certificate, optional chain, and matching unencrypted private key. The environment
+  flag names a variable containing the text, not a file path. Place the client certificate
+  before chain certificates.</li>
+<li><code>--client-certificate-targets</code>: additional explicit HTTPS URLs whose host and port
+  may receive the identity. This is required for SaaS discovery, which generates URLs
+  from organization names instead of accepting target URLs.</li>
+</ul>
+<p>Direct and environment-variable inputs for the same value are mutually exclusive.
+Encrypted PEM keys are not supported.</p>
+<div class="highlight"><pre><span></span><code>webscan<span class="w"> </span>discover<span class="w"> </span>application<span class="w"> </span>--targets<span class="w"> </span>https://app.example.com<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--client-pem-env-var<span class="w"> </span>WEBSCAN_CLIENT_PEM
+
+webscan<span class="w"> </span>pentest<span class="w"> </span>application<span class="w"> </span>scan<span class="w"> </span>cve<span class="w"> </span>--targets<span class="w"> </span>https://app.example.com<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--client-pem-env-var<span class="w"> </span>WEBSCAN_CLIENT_PEM
+
+webscan<span class="w"> </span>discover<span class="w"> </span>page<span class="w"> </span>--target<span class="w"> </span>https://app.example.com<span class="w"> </span>--request-method<span class="w"> </span>HEADLESS<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--client-pem-env-var<span class="w"> </span>WEBSCAN_CLIENT_PEM
+</code></pre></div>
+<p>Credentials remain in memory, including in Nuclei. Fern reports store only the PEM input
+variable name (<code>clientPemEnvVar</code>). Target URLs must explicitly use
+HTTPS; <code>discover probe</code> skips HTTP targets. Unlisted hosts and ports cannot receive the
+identity. Add a trusted CDN URL to <code>--client-certificate-targets</code> if its requests need the
+same certificate.</p>
+<p>Standard HTTP, GraphQL, and Nuclei HTTP/raw HTTP requests support client identities.
+Local headless and Browserbase modes fulfill browser HTTP requests through Webscan's
+scoped TLS transport, while JavaScript and rendering remain in Chromium. For Browserbase,
+target requests originate from the Webscan host, not Browserbase's network or proxy.
+This bridge does not provide client-certificate authentication for WebSockets.</p>
+<p>Nuclei's client-certificate path currently rejects proxy configurations and overriding
+HTTP/2/TLS-impersonation configurations. Other local HTTP paths support HTTP CONNECT
+and SOCKS proxies where their command supports proxies; HTTPS proxies are rejected
+with a client identity. Nuclei verifies server certificates against the system trust store when a client identity
+is supplied; private server CAs must be trusted by the host. Other commands use their
+<code>--verify-tls</code> setting independently of client auth.</p>
 <h2 id="available-commands">Available Commands<a class="headerlink" href="#available-commands" title="Permanent link">#</a></h2>
 <p>webscan provides the following main commands:</p>
 <ul>

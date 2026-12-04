@@ -283,7 +283,7 @@ func TestClientCertificateEnvironment(t *testing.T) {
 		t.Fatalf("environment identity failed: %v", err)
 	}
 	report := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
-	if report.Config.ClientCertificateEnvVar == nil || *report.Config.ClientCertificateEnvVar != "TEST_CLIENT_BUNDLE" || report.Config.ClientCertificatePasswordEnvVar == nil || *report.Config.ClientCertificatePasswordEnvVar != "TEST_CLIENT_PASSWORD" {
+	if report.Config.ClientP12Base64EnvVar == nil || *report.Config.ClientP12Base64EnvVar != "TEST_CLIENT_BUNDLE" || report.Config.ClientP12PasswordEnvVar == nil || *report.Config.ClientP12PasswordEnvVar != "TEST_CLIENT_PASSWORD" {
 		t.Fatal("signal did not record environment-variable names")
 	}
 	serialized, err := json.Marshal(report)

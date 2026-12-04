@@ -23,8 +23,8 @@ types:
   # Config Struct
   DiscoverDirectoryConfig:
     properties:
-      clientCertificateEnvVar: optional<string>
-      clientCertificatePasswordEnvVar: optional<string>
+      clientP12Base64EnvVar: optional<string>
+      clientP12PasswordEnvVar: optional<string>
       targets: list<string>
       paths: optional<list<string>>
       wordlistType: optional<WordlistType>

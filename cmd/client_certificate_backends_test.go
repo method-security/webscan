@@ -42,7 +42,7 @@ func TestClientCertificateAllCommandsInheritFlags(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, flag := range []string{"client-pem", "client-pem-env-var", "client-p12-base64", "client-p12-password", "client-certificate-targets"} {
+		for _, flag := range []string{"client-pem", "client-pem-env-var", "client-certificate-targets"} {
 			if command.InheritedFlags().Lookup(flag) == nil {
 				t.Errorf("%v missing %s", path, flag)
 			}
@@ -70,7 +70,7 @@ func TestNucleiClientCertificateHTTPAndRaw(t *testing.T) {
 	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
 	defer server.Close()
-	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{server.URL})
+	ctx, err := appconfig.WithPEMClientCertificate(context.Background(), clientPEM(t), []string{server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestGraphQLClientCertificate(t *testing.T) {
 	var output bytes.Buffer
 	app.RootCmd.SetOut(&output)
 	app.RootCmd.SetErr(&output)
-	app.RootCmd.SetArgs([]string{"enumerate", "api-application", "graphql", "--target", server.URL, "--query", "{hello}", "--client-p12-base64", clientBundle(t, "")})
+	app.RootCmd.SetArgs([]string{"enumerate", "api-application", "graphql", "--target", server.URL, "--query", "{hello}", "--client-pem", clientPEM(t)})
 	if err := app.RootCmd.Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestHeadlessClientCertificate(t *testing.T) {
 	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
 	defer server.Close()
-	app, _, err := executeDiscover(t, "page", "--target", server.URL, "--request-method", "HEADLESS", "--headless-path", browserPath, "--client-p12-base64", clientBundle(t, ""), "--timeout", "15", "--min-dom-stabalize-time", "0")
+	app, _, err := executeDiscover(t, "page", "--target", server.URL, "--request-method", "HEADLESS", "--headless-path", browserPath, "--client-pem", clientPEM(t), "--timeout", "15", "--min-dom-stabalize-time", "0")
 	if err != nil {
 		t.Fatal(err)
 	}

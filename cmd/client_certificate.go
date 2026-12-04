@@ -26,21 +26,7 @@ func configureClientCertificate(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	encoded, bundleProvided, err := clientCertificateValue(cmd, "client-p12-base64", "client-p12-base64-env-var")
-	if err != nil {
-		return err
-	}
-	password, passwordProvided, err := clientCertificateValue(cmd, "client-p12-password", "client-p12-password-env-var")
-	if err != nil {
-		return err
-	}
-	if pemProvided && (bundleProvided || passwordProvided) {
-		return errors.New("client PEM flags cannot be combined with P12 bundle or password flags")
-	}
-	if !bundleProvided && !pemProvided {
-		if passwordProvided {
-			return errors.New("--client-p12-password requires --client-p12-base64 or --client-p12-base64-env-var")
-		}
+	if !pemProvided {
 		return nil
 	}
 	var targets []string
@@ -59,20 +45,11 @@ func configureClientCertificate(cmd *cobra.Command) error {
 		return err
 	}
 	targets = append(targets, additionalTargets...)
-	configure := config.WithClientCertificate
+	configure := config.WithPEMClientCertificate
 	if cmd.Name() == "probe" {
-		configure = config.WithProbeClientCertificate
+		configure = config.WithProbePEMClientCertificate
 	}
-	ctx := cmd.Context()
-	if pemProvided {
-		configurePEM := config.WithPEMClientCertificate
-		if cmd.Name() == "probe" {
-			configurePEM = config.WithProbePEMClientCertificate
-		}
-		ctx, err = configurePEM(ctx, combinedPEM, targets)
-	} else {
-		ctx, err = configure(ctx, encoded, password, targets)
-	}
+	ctx, err := configure(cmd.Context(), combinedPEM, targets)
 	if err != nil {
 		return err
 	}
@@ -110,10 +87,6 @@ func addClientCertificateFlags(flags *pflag.FlagSet) {
 	flags.StringSlice("client-certificate-targets", nil, "Additional explicit HTTPS URLs allowed to receive the client identity; required for commands without target URLs, such as SaaS discovery")
 	flags.String("client-pem", "", "Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets")
 	flags.String("client-pem-env-var", "", "Name of the environment variable containing the combined client PEM text")
-	flags.String("client-p12-base64", "", "Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; scoped to explicit HTTPS targets")
-	flags.String("client-p12-password", "", "Password for the PKCS#12 client identity (optional; sensitive)")
-	flags.String("client-p12-base64-env-var", "", "Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key")
-	flags.String("client-p12-password-env-var", "", "Name of the environment variable containing the PKCS#12 password (optional)")
 }
 
 func clientPEMEnvironmentName(cmd *cobra.Command) *string {

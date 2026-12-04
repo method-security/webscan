@@ -30,14 +30,12 @@ All discovery, enumeration, and pentest commands inherit these authentication fl
   certificate, optional chain, and matching unencrypted private key. The environment
   flag names a variable containing the text, not a file path. Place the client certificate
   before chain certificates.
-- `--client-p12-base64` / `--client-p12-base64-env-var`: a base64-encoded PKCS#12/PFX bundle.
-- `--client-p12-password` / `--client-p12-password-env-var`: the optional P12 password.
 - `--client-certificate-targets`: additional explicit HTTPS URLs whose host and port
   may receive the identity. This is required for SaaS discovery, which generates URLs
   from organization names instead of accepting target URLs.
 
 Direct and environment-variable inputs for the same value are mutually exclusive.
-PEM and P12 inputs cannot be combined. Encrypted PEM keys are not supported.
+Encrypted PEM keys are not supported.
 
 ```bash
 webscan discover application --targets https://app.example.com \

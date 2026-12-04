@@ -112,31 +112,15 @@ webscan enumerate javascript --targets https://example.com \
 
 `WEBSCAN_CLIENT_PEM` must contain the actual multiline PEM text, not a file path or an
 extra base64 encoding. Alternatively, pass that text directly with `--client-pem`.
-These two flags are mutually exclusive and cannot be combined with P12 bundle or
-password flags. Encrypted PEM private keys are not supported. The report records only
+These two flags are mutually exclusive. Encrypted PEM private keys are not supported. The report records only
 `clientPemEnvVar` when the environment-variable flag is used. All discovery, enumeration, and pentest commands inherit these same PEM flags; see
 [client certificates](./index.md#client-certificates-mutual-tls) for backend details.
-
-Alternatively, supply a base64-encoded PKCS#12 (`.p12`/`.pfx`)
-bundle containing the client certificate and private key. For example, with the bundle
-and its password already in environment variables:
-
-```bash
-webscan enumerate javascript --targets https://example.com \
-  --client-p12-base64-env-var WEBSCAN_P12_BASE64 \
-  --client-p12-password-env-var WEBSCAN_P12_PASSWORD
-```
-
-Omit the password flag for an empty-password bundle. Direct values can instead be passed
-with `--client-p12-base64` and `--client-p12-password`; each direct flag is mutually
-exclusive with its corresponding environment-variable flag.
 
 The credential is decoded in memory and used for pages, bundles, chunks, and optional
 source maps. With a credential active, all targets must explicitly use HTTPS. Requests
 and redirects are restricted to the host-and-port combinations in `--targets`, including
 discovered scripts: an unlisted CDN origin is blocked. Add a trusted CDN URL to
-`--client-certificate-targets` only if it should also receive this identity. Reports record only the variable
-names in `clientP12Base64EnvVar` and `clientP12PasswordEnvVar`, never the bundle or password.
+`--client-certificate-targets` only if it should also receive this identity. Reports record only `clientPemEnvVar`, never the PEM contents.
 `--verify-tls` independently controls server-certificate verification. HTTPS proxies
 are unsupported with client certificates; HTTP CONNECT and SOCKS proxies are supported.
 
@@ -156,10 +140,6 @@ Flags:
       --analysis-window-overlap-bytes int   Bytes each analysis window overlaps the previous one (default 65536)
       --client-pem string                    Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets
       --client-pem-env-var string            Name of the environment variable containing the combined client PEM text
-      --client-p12-base64 string             Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; scoped to explicit HTTPS targets
-      --client-p12-base64-env-var string     Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key
-      --client-p12-password string           Password for the PKCS#12 client identity (optional; sensitive)
-      --client-p12-password-env-var string   Name of the environment variable containing the PKCS#12 password (optional)
       --cookie stringArray                  Cookie as 'name=value' (repeatable)
       --fetch-source-maps                   Fetch the source map published beside each artifact, when one is
       --follow-chunks                       Resolve and analyze the lazily-loaded chunks the bundle's runtime declares (default true)

@@ -28,10 +28,9 @@ import (
 	discover "github.com/Method-Security/webscan/generated/go/discover"
 	appconfig "github.com/Method-Security/webscan/internal/config"
 	standardhelpers "github.com/Method-Security/webscan/utils/request/standard/helpers"
-	"software.sslmate.com/src/go-pkcs12"
 )
 
-func clientBundle(t *testing.T, password string) string {
+func clientPEM(t *testing.T) string {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -49,19 +48,15 @@ func clientBundle(t *testing.T, password string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert, err := x509.ParseCertificate(der)
+	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := pkcs12.Modern.Encode(key, cert, nil, password)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return base64.StdEncoding.EncodeToString(bundle)
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})) + string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
 }
 
 func TestCombinedPEMClientCertificate(t *testing.T) {
-	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{"https://example.com"})
+	ctx, err := appconfig.WithPEMClientCertificate(context.Background(), clientPEM(t), []string{"https://example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +108,6 @@ func TestCombinedPEMClientCertificate(t *testing.T) {
 		{"--client-pem", certPEM},
 		{"--client-pem", keyPEM},
 		{"--client-pem", combined, "--client-pem-env-var", "TEST_CLIENT_PEM"},
-		{"--client-pem", combined, "--client-p12-base64", "unused"},
-		{"--client-pem", combined, "--client-p12-password", "unused"},
 	} {
 		if _, _, err := executeDiscover(t, append([]string{"request", "--target", server.URL}, flags...)...); err == nil {
 			t.Fatal("invalid or conflicting PEM input accepted")
@@ -141,7 +134,7 @@ func TestDiscoverClientCertificateFlagsInherited(t *testing.T) {
 	for _, name := range []string{"application", "directory", "page", "request", "probe", "route", "saas", "wordlist", "witness"} {
 		t.Run(name, func(t *testing.T) {
 			_, help, err := executeDiscover(t, name, "--help")
-			if err != nil || !strings.Contains(help, "--client-p12-base64") || !strings.Contains(help, "--client-p12-password") {
+			if err != nil || !strings.Contains(help, "--client-pem") || !strings.Contains(help, "--client-pem-env-var") {
 				t.Fatalf("missing inherited flags: %v\n%s", err, help)
 			}
 		})
@@ -149,83 +142,50 @@ func TestDiscoverClientCertificateFlagsInherited(t *testing.T) {
 }
 
 func TestDiscoverRequestClientCertificate(t *testing.T) {
-	for _, password := range []string{"", " whitespace-sensitive password "} {
-		t.Run(password, func(t *testing.T) {
-			encoded := clientBundle(t, password)
-			var authenticated atomic.Int32
-			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if len(r.TLS.PeerCertificates) == 0 || r.TLS.PeerCertificates[0].Subject.CommonName != "webscan-test-client" {
-					t.Error("client identity was not presented")
-				}
-				authenticated.Add(1)
-				_, _ = io.WriteString(w, "authenticated")
-			}))
-			server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
-			server.Config.ErrorLog = log.New(io.Discard, "", 0)
-			server.StartTLS()
-			defer server.Close()
-			args := []string{"request", "--target", server.URL, "--client-p12-base64", encoded, "--retries", "0"}
-			if password != "" {
-				args = append(args, "--client-p12-password", password)
-			}
-			app, logs, err := executeDiscover(t, args...)
-			if err != nil {
-				t.Fatal(err)
-			}
-			report, ok := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
-			if !ok || len(report.Errors) > 0 || authenticated.Load() != 1 {
-				t.Fatalf("mTLS request failed: %+v", app.OutputSignal.Content)
-			}
-			serialized, err := json.Marshal(report)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, secret := range []string{encoded, password} {
-				if secret != "" && (strings.Contains(string(serialized), secret) || strings.Contains(logs, secret)) {
-					t.Fatal("client credential appeared in report or logs")
-				}
-			}
-			app, _, err = executeDiscover(t, "request", "--target", server.URL, "--retries", "0")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if report := app.OutputSignal.Content.(*discover.DiscoverRequestReport); len(report.Errors) == 0 {
-				t.Fatal("server accepted request without client identity")
-			}
-			app, _, err = executeDiscover(t, append(args, "--verify-tls")...)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if report := app.OutputSignal.Content.(*discover.DiscoverRequestReport); len(report.Errors) == 0 {
-				t.Fatal("server certificate verification was bypassed")
-			}
-		})
+	encoded := clientPEM(t)
+	var authenticated atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.TLS.PeerCertificates) == 0 || r.TLS.PeerCertificates[0].Subject.CommonName != "webscan-test-client" {
+			t.Error("client identity was not presented")
+		}
+		authenticated.Add(1)
+		_, _ = io.WriteString(w, "authenticated")
+	}))
+	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+	server.Config.ErrorLog = log.New(io.Discard, "", 0)
+	server.StartTLS()
+	defer server.Close()
+	args := []string{"request", "--target", server.URL, "--client-pem", encoded, "--retries", "0"}
+	app, logs, err := executeDiscover(t, args...)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestDiscoverClientCertificateErrors(t *testing.T) {
-	encoded := clientBundle(t, "correct-password")
-	for _, tc := range []struct {
-		name string
-		args []string
-		want string
-	}{
-		{"password only", []string{"request", "--target", "https://example.com", "--client-p12-password", "private-password"}, "requires --client-p12-base64"},
-		{"bad base64", []string{"request", "--target", "https://example.com", "--client-p12-base64", "secret-invalid!"}, "base64-encoded"},
-		{"not PKCS12", []string{"request", "--target", "https://example.com", "--client-p12-base64", "bm90LWEtYnVuZGxl"}, "check its format and password"},
-		{"bad password", []string{"request", "--target", "https://example.com", "--client-p12-base64", encoded, "--client-p12-password", "private-password"}, "check its format and password"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, output, err := executeDiscover(t, tc.args...)
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("expected %q, got %v", tc.want, err)
-			}
-			for _, secret := range []string{encoded, "private-password", "secret-invalid!"} {
-				if strings.Contains(output, secret) || strings.Contains(err.Error(), secret) {
-					t.Fatal("error disclosed client credential input")
-				}
-			}
-		})
+	report, ok := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
+	if !ok || len(report.Errors) > 0 || authenticated.Load() != 1 {
+		t.Fatalf("mTLS request failed: %+v", app.OutputSignal.Content)
+	}
+	serialized, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{encoded} {
+		if secret != "" && (strings.Contains(string(serialized), secret) || strings.Contains(logs, secret)) {
+			t.Fatal("client credential appeared in report or logs")
+		}
+	}
+	app, _, err = executeDiscover(t, "request", "--target", server.URL, "--retries", "0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report := app.OutputSignal.Content.(*discover.DiscoverRequestReport); len(report.Errors) == 0 {
+		t.Fatal("server accepted request without client identity")
+	}
+	app, _, err = executeDiscover(t, append(args, "--verify-tls")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report := app.OutputSignal.Content.(*discover.DiscoverRequestReport); len(report.Errors) == 0 {
+		t.Fatal("server certificate verification was bypassed")
 	}
 }
 
@@ -243,7 +203,7 @@ func TestClientCertificateScopeAndReusableTransport(t *testing.T) {
 	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	server.StartTLS()
 	defer server.Close()
-	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{server.URL})
+	ctx, err := appconfig.WithPEMClientCertificate(context.Background(), clientPEM(t), []string{server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,27 +231,8 @@ func TestClientCertificateScopeAndReusableTransport(t *testing.T) {
 	}
 }
 
-func TestClientCertificateRequiresPrivateKey(t *testing.T) {
-	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{"https://example.com"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	identity := appconfig.GetClientCertificate(ctx).TLSIdentity()
-	cert, err := x509.ParseCertificate(identity.Certificate[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	bundle, err := pkcs12.Modern.EncodeTrustStore([]*x509.Certificate{cert}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := appconfig.WithClientCertificate(context.Background(), base64.StdEncoding.EncodeToString(bundle), "", []string{"https://example.com"}); err == nil {
-		t.Fatal("certificate-only bundle must not be accepted as a client identity")
-	}
-}
-
 func TestClientCertificateOriginScope(t *testing.T) {
-	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{"https://EXAMPLE.com", "https://second.example.com:8443"})
+	ctx, err := appconfig.WithPEMClientCertificate(context.Background(), clientPEM(t), []string{"https://EXAMPLE.com", "https://second.example.com:8443"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,41 +249,9 @@ func TestClientCertificateOriginScope(t *testing.T) {
 	}
 }
 
-func TestClientCertificateEnvironment(t *testing.T) {
-	password := " environment password "
-	encoded := clientBundle(t, password)
-	t.Setenv("TEST_CLIENT_BUNDLE", encoded)
-	t.Setenv("TEST_CLIENT_PASSWORD", password)
-	var authenticated atomic.Int32
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		authenticated.Add(1)
-		_, _ = io.WriteString(w, "authenticated")
-	}))
-	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
-	server.StartTLS()
-	defer server.Close()
-	app, _, err := executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE", "--client-p12-password-env-var", "TEST_CLIENT_PASSWORD", "--retries", "0")
-	if err != nil || authenticated.Load() != 1 {
-		t.Fatalf("environment identity failed: %v", err)
-	}
-	report := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
-	serialized, err := json.Marshal(report)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(serialized), "clientP12") || strings.Contains(string(serialized), "clientCertificateTargets") || strings.Contains(string(serialized), password) || strings.Contains(string(serialized), encoded) {
-		t.Fatal("credential leaked into signal")
-	}
-	_, _, err = executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64", "invalid!")
-	if err == nil || !strings.Contains(err.Error(), "base64-encoded") {
-		t.Fatalf("explicit value was not validated: %v", err)
-	}
-}
-
 func TestClientCertificateRequiredEnvironmentMissing(t *testing.T) {
-	t.Setenv("TEST_CLIENT_BUNDLE", "")
-	t.Setenv("TEST_CLIENT_PASSWORD", "")
-	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE", "--client-p12-password-env-var", "TEST_CLIENT_PASSWORD")
+	t.Setenv("TEST_CLIENT_PEM", "")
+	_, _, err := executeDiscover(t, "request", "--target", "https://example.com", "--client-pem-env-var", "TEST_CLIENT_PEM")
 	if err == nil {
 		t.Fatal("empty environment identity accepted")
 	}
@@ -350,9 +259,9 @@ func TestClientCertificateRequiredEnvironmentMissing(t *testing.T) {
 
 func TestClientCertificateEnvironmentValidation(t *testing.T) {
 	for _, args := range [][]string{
-		{"--client-p12-base64-env-var", ""},
-		{"--client-p12-base64-env-var", "WEBSCAN_TEST_UNSET_IDENTITY"},
-		{"--client-p12-base64", "value", "--client-p12-base64-env-var", "TEST_CLIENT_BUNDLE"},
+		{"--client-pem-env-var", ""},
+		{"--client-pem-env-var", "WEBSCAN_TEST_UNSET_IDENTITY"},
+		{"--client-pem", "value", "--client-pem-env-var", "TEST_CLIENT_PEM"},
 	} {
 		_, _, err := executeDiscover(t, append([]string{"request", "--target", "https://example.com"}, args...)...)
 		if err == nil {
@@ -362,11 +271,11 @@ func TestClientCertificateEnvironmentValidation(t *testing.T) {
 }
 
 func TestClientCertificateRejectsNonHTTPSTargetsInSignal(t *testing.T) {
-	encoded := clientBundle(t, "")
+	encoded := clientPEM(t)
 	for _, target := range []string{"http://127.0.0.1:1", "example.com", "example.com:443", "//example.com", "ftp://example.com"} {
 		t.Run(target, func(t *testing.T) {
 			targets := []string{target}
-			if _, err := appconfig.WithClientCertificate(context.Background(), encoded, "", targets); err == nil {
+			if _, err := appconfig.WithPEMClientCertificate(context.Background(), encoded, targets); err == nil {
 				t.Fatal("non-HTTPS target accepted")
 			}
 			if targets[0] != target {
@@ -379,7 +288,7 @@ func TestClientCertificateRejectsNonHTTPSTargetsInSignal(t *testing.T) {
 			var output bytes.Buffer
 			app.RootCmd.SetOut(&output)
 			app.RootCmd.SetErr(&output)
-			app.RootCmd.SetArgs([]string{"discover", "request", "--target", target, "--client-p12-base64", encoded, "--output", "signal", "--output-file", path})
+			app.RootCmd.SetArgs([]string{"discover", "request", "--target", target, "--client-pem", encoded, "--output", "signal", "--output-file", path})
 			if err := app.RootCmd.Execute(); err == nil {
 				t.Fatal("expected CLI failure")
 			}
@@ -398,7 +307,7 @@ func TestClientCertificateRejectsNonHTTPSTargetsInSignal(t *testing.T) {
 				t.Fatalf("missing HTTPS validation error in signal: %s", data)
 			}
 			if strings.Contains(string(data), encoded) {
-				t.Fatal("bundle leaked into signal")
+				t.Fatal("PEM leaked into signal")
 			}
 		})
 	}
@@ -418,8 +327,8 @@ func TestProbeClientCertificateSkipsHTTPTargets(t *testing.T) {
 	httpsServer.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
 	httpsServer.StartTLS()
 	defer httpsServer.Close()
-	encoded := clientBundle(t, "")
-	app, _, err := executeDiscover(t, "probe", "--targets", httpServer.URL+","+httpsServer.URL, "--client-p12-base64", encoded, "--retries", "0")
+	encoded := clientPEM(t)
+	app, _, err := executeDiscover(t, "probe", "--targets", httpServer.URL+","+httpsServer.URL, "--client-pem", encoded, "--retries", "0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +339,7 @@ func TestProbeClientCertificateSkipsHTTPTargets(t *testing.T) {
 	if len(report.Config.Targets) != 2 || report.Config.Targets[0] != httpServer.URL {
 		t.Fatalf("original targets were changed: %v", report.Config.Targets)
 	}
-	app, _, err = executeDiscover(t, "probe", "--targets", httpServer.URL, "--client-p12-base64", encoded)
+	app, _, err = executeDiscover(t, "probe", "--targets", httpServer.URL, "--client-pem", encoded)
 	if err == nil || app.OutputSignal.Status != 1 || app.OutputSignal.ErrorMessage == nil || !strings.Contains(*app.OutputSignal.ErrorMessage, "explicit https:// target") {
 		t.Fatalf("expected signal error for HTTP-only input: %v", err)
 	}

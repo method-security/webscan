@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	// Internal
+	appconfig "github.com/Method-Security/webscan/internal/config"
 	// Generated
 	enumerateapiapplicationfern "github.com/Method-Security/webscan/generated/go/enumerate/apiapplication"
 	// External
@@ -231,10 +233,11 @@ func fetchGraphQL(ctx context.Context, target string, requestBody []byte, header
 
 	client := &http.Client{
 		Timeout: time.Duration(effectiveTimeout) * time.Second,
-		Transport: &http.Transport{
+		Transport: appconfig.ClientCertificateTransport(ctx, &http.Transport{
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifyTls},
-		},
+		}),
 	}
+	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
 		log.Error("Failed to fetch GraphQL response", svc1log.SafeParam("error", err))

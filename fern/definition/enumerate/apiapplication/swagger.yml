@@ -4,6 +4,7 @@ imports:
 types:
   EnumerateSwaggerConfig:
     properties:
+      clientPemEnvVar: optional<string>
       target: string
       timeout: integer
       userAgent: method.UserAgentPreset

@@ -22,6 +22,51 @@ Flags:
   -v, --verbose              Verbose output
 ```
 
+## Client certificates (mutual TLS)
+
+All discovery, enumeration, and pentest commands inherit these authentication flags:
+
+- `--client-pem` / `--client-pem-env-var`: combined PEM text containing the client
+  certificate, optional chain, and matching unencrypted private key. The environment
+  flag names a variable containing the text, not a file path. Place the client certificate
+  before chain certificates.
+- `--client-certificate-targets`: additional explicit HTTPS URLs whose host and port
+  may receive the identity. This is required for SaaS discovery, which generates URLs
+  from organization names instead of accepting target URLs.
+
+Direct and environment-variable inputs for the same value are mutually exclusive.
+Encrypted PEM keys are not supported.
+
+```bash
+webscan discover application --targets https://app.example.com \
+  --client-pem-env-var WEBSCAN_CLIENT_PEM
+
+webscan pentest application scan cve --targets https://app.example.com \
+  --client-pem-env-var WEBSCAN_CLIENT_PEM
+
+webscan discover page --target https://app.example.com --request-method HEADLESS \
+  --client-pem-env-var WEBSCAN_CLIENT_PEM
+```
+
+Credentials remain in memory, including in Nuclei. Fern reports store only the PEM input
+variable name (`clientPemEnvVar`). Target URLs must explicitly use
+HTTPS; `discover probe` skips HTTP targets. Unlisted hosts and ports cannot receive the
+identity. Add a trusted CDN URL to `--client-certificate-targets` if its requests need the
+same certificate.
+
+Standard HTTP, GraphQL, and Nuclei HTTP/raw HTTP requests support client identities.
+Local headless and Browserbase modes fulfill browser HTTP requests through Webscan's
+scoped TLS transport, while JavaScript and rendering remain in Chromium. For Browserbase,
+target requests originate from the Webscan host, not Browserbase's network or proxy.
+This bridge does not provide client-certificate authentication for WebSockets.
+
+Nuclei's client-certificate path currently rejects proxy configurations and overriding
+HTTP/2/TLS-impersonation configurations. Other local HTTP paths support HTTP CONNECT
+and SOCKS proxies where their command supports proxies; HTTPS proxies are rejected
+with a client identity. Nuclei verifies server certificates against the system trust store when a client identity
+is supplied; private server CAs must be trusted by the host. Other commands use their
+`--verify-tls` setting independently of client auth.
+
 ## Available Commands
 
 webscan provides the following main commands:

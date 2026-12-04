@@ -99,6 +99,31 @@ Global Flags:
 ```bash
 webscan enumerate javascript --targets https://example.com
 ```
+
+For applications requiring mutual TLS, you can supply one combined PEM value containing
+the client certificate, optional chain certificates, and its matching **unencrypted**
+private key. Place the client certificate before any chain certificates. The private
+key block can appear before or after the certificates.
+
+```bash
+webscan enumerate javascript --targets https://example.com \
+  --client-pem-env-var WEBSCAN_CLIENT_PEM
+```
+
+`WEBSCAN_CLIENT_PEM` must contain the actual multiline PEM text, not a file path or an
+extra base64 encoding. Alternatively, pass that text directly with `--client-pem`.
+These two flags are mutually exclusive. Encrypted PEM private keys are not supported. The report records only
+`clientPemEnvVar` when the environment-variable flag is used. All discovery, enumeration, and pentest commands inherit these same PEM flags; see
+[client certificates](./index.md#client-certificates-mutual-tls) for backend details.
+
+The credential is decoded in memory and used for pages, bundles, chunks, and optional
+source maps. With a credential active, all targets must explicitly use HTTPS. Requests
+and redirects are restricted to the host-and-port combinations in `--targets`, including
+discovered scripts: an unlisted CDN origin is blocked. Add a trusted CDN URL to
+`--client-certificate-targets` only if it should also receive this identity. Reports record only `clientPemEnvVar`, never the PEM contents.
+`--verify-tls` independently controls server-certificate verification. HTTPS proxies
+are unsupported with client certificates; HTTP CONNECT and SOCKS proxies are supported.
+
 #### Help Text
 ```bash
 webscan enumerate javascript -h
@@ -113,6 +138,8 @@ Usage:
 Flags:
       --analysis-window-bytes int           Bytes of source analyzed per parse (default 262144)
       --analysis-window-overlap-bytes int   Bytes each analysis window overlaps the previous one (default 65536)
+      --client-pem string                    Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets
+      --client-pem-env-var string            Name of the environment variable containing the combined client PEM text
       --cookie stringArray                  Cookie as 'name=value' (repeatable)
       --fetch-source-maps                   Fetch the source map published beside each artifact, when one is
       --follow-chunks                       Resolve and analyze the lazily-loaded chunks the bundle's runtime declares (default true)

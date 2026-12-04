@@ -6,6 +6,7 @@ types:
   EnumerateJavascriptConfig:
     properties:
       targets: list<string>
+      clientPemEnvVar: optional<string>
       followChunks: boolean
       fetchSourceMaps: boolean
       maxArtifacts: integer

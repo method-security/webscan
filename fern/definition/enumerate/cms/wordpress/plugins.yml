@@ -8,6 +8,7 @@ types:
             - LARGE
     EnumerateWordpressPluginsConfig:
         properties:
+            clientPemEnvVar: optional<string>
             targets: list<string>
             plugins: optional<list<string>>
             pluginsFileSize: optional<PluginsFileSize>

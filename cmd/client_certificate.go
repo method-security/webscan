@@ -3,38 +3,31 @@ package cmd
 import (
 	"errors"
 	"os"
-	"strings"
 
 	"github.com/Method-Security/webscan/internal/config"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
-func configureDiscoverClientCertificate(cmd *cobra.Command) error {
-	encoded, bundleProvided, err := clientCertificateValue(cmd, "client-p12-base64", "client-certificate-env-var")
-	if err != nil {
-		return err
-	}
-	password, passwordProvided, err := clientCertificateValue(cmd, "client-p12-password", "client-certificate-password-env-var")
-	if err != nil {
-		return err
-	}
-	if !bundleProvided {
-		if passwordProvided {
-			return errors.New("--client-p12-password requires --client-p12-base64 or --client-certificate-env-var")
+func (a *WebScan) clientCertificatePreRunE(cmd *cobra.Command, args []string) error {
+	if err := configureClientCertificate(cmd); err != nil {
+		a.OutputSignal.AddError(err)
+		// Cobra skips post-run hooks on pre-run errors, so emit the error signal here.
+		if a.RootCmd.PersistentPostRunE != nil {
+			return errors.Join(err, a.RootCmd.PersistentPostRunE(cmd, args))
 		}
+		return err
+	}
+	return nil
+}
+
+func configureClientCertificate(cmd *cobra.Command) error {
+	combinedPEM, pemProvided, err := clientCertificateValue(cmd, "client-pem", "client-pem-env-var")
+	if err != nil {
+		return err
+	}
+	if !pemProvided {
 		return nil
-	}
-	if cmd.Name() == "application" || cmd.Name() == "saas" {
-		return errors.New("client certificate flags are supported only by standard HTTP discover commands; application and saas are not supported")
-	}
-	if cmd.Flags().Lookup("request-method") != nil {
-		method, err := cmd.Flags().GetString("request-method")
-		if err != nil {
-			return err
-		}
-		if !strings.EqualFold(method, "standard") {
-			return errors.New("client certificate flags require --request-method STANDARD; browser-backed modes are not supported")
-		}
 	}
 	var targets []string
 	if cmd.Flags().Lookup("targets") != nil {
@@ -47,11 +40,16 @@ func configureDiscoverClientCertificate(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	configure := config.WithClientCertificate
-	if cmd.Name() == "probe" {
-		configure = config.WithProbeClientCertificate
+	additionalTargets, err := cmd.Flags().GetStringSlice("client-certificate-targets")
+	if err != nil {
+		return err
 	}
-	ctx, err := configure(cmd.Context(), encoded, password, targets)
+	targets = append(targets, additionalTargets...)
+	configure := config.WithPEMClientCertificate
+	if cmd.Name() == "probe" {
+		configure = config.WithProbePEMClientCertificate
+	}
+	ctx, err := configure(cmd.Context(), combinedPEM, targets)
 	if err != nil {
 		return err
 	}
@@ -85,16 +83,16 @@ func clientCertificateValue(cmd *cobra.Command, valueFlag, envFlag string) (stri
 	return value, cmd.Flags().Changed(valueFlag), nil
 }
 
-// Only variable names, never their secret contents, belong in report configs.
-func clientCertificateEnvironmentNames(cmd *cobra.Command) (*string, *string) {
-	var bundle, password *string
-	if cmd.Flags().Changed("client-certificate-env-var") {
-		name, _ := cmd.Flags().GetString("client-certificate-env-var")
-		bundle = &name
+func addClientCertificateFlags(flags *pflag.FlagSet) {
+	flags.StringSlice("client-certificate-targets", nil, "Additional explicit HTTPS URLs allowed to receive the client identity; required for commands without target URLs, such as SaaS discovery")
+	flags.String("client-pem", "", "Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets")
+	flags.String("client-pem-env-var", "", "Name of the environment variable containing the combined client PEM text")
+}
+
+func clientPEMEnvironmentName(cmd *cobra.Command) *string {
+	if !cmd.Flags().Changed("client-pem-env-var") {
+		return nil
 	}
-	if cmd.Flags().Changed("client-certificate-password-env-var") {
-		name, _ := cmd.Flags().GetString("client-certificate-password-env-var")
-		password = &name
-	}
-	return bundle, password
+	name, _ := cmd.Flags().GetString("client-pem-env-var")
+	return &name
 }

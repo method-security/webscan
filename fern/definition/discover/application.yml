@@ -53,6 +53,7 @@ types:
   # Config Struct
   DiscoverApplicationConfig:
     properties:
+      clientPemEnvVar: optional<string>
       targets: list<string>
       resourceType: ApplicationResourceConfigType
       templatePaths: optional<list<string>>

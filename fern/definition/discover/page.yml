@@ -6,8 +6,7 @@ types:
   # Function Config Struct
   DiscoverPageConfig:
     properties:
-      clientCertificateEnvVar: optional<string>
-      clientCertificatePasswordEnvVar: optional<string>
+      clientPemEnvVar: optional<string>
       target: string
       responseCodes: string
       screenshot: boolean

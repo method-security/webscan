@@ -30,6 +30,7 @@ types:
     # Config
     EnumerateDrupalModulesConfig:
         properties:
+            clientPemEnvVar: optional<string>
             targets: list<string>
             modules: optional<list<string>>
             modulesFileSize: optional<ModulesFileSize>

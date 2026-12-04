@@ -6,6 +6,8 @@ types:
   EnumerateJavascriptConfig:
     properties:
       targets: list<string>
+      clientP12Base64EnvVar: optional<string>
+      clientP12PasswordEnvVar: optional<string>
       followChunks: boolean
       fetchSourceMaps: boolean
       maxArtifacts: integer

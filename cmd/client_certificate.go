@@ -7,9 +7,25 @@ import (
 
 	"github.com/Method-Security/webscan/internal/config"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
-func configureDiscoverClientCertificate(cmd *cobra.Command) error {
+func (a *WebScan) clientCertificatePreRunE(cmd *cobra.Command, args []string) error {
+	if err := a.RootCmd.PersistentPreRunE(cmd, args); err != nil {
+		return err
+	}
+	if err := configureClientCertificate(cmd); err != nil {
+		a.OutputSignal.AddError(err)
+		// Cobra skips post-run hooks on pre-run errors, so emit the error signal here.
+		if a.RootCmd.PersistentPostRunE != nil {
+			return errors.Join(err, a.RootCmd.PersistentPostRunE(cmd, args))
+		}
+		return err
+	}
+	return nil
+}
+
+func configureClientCertificate(cmd *cobra.Command) error {
 	encoded, bundleProvided, err := clientCertificateValue(cmd, "client-p12-base64", "client-p12-base64-env-var")
 	if err != nil {
 		return err
@@ -97,4 +113,11 @@ func clientCertificateEnvironmentNames(cmd *cobra.Command) (*string, *string) {
 		password = &name
 	}
 	return bundle, password
+}
+
+func addClientCertificateFlags(flags *pflag.FlagSet) {
+	flags.String("client-p12-base64", "", "Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets")
+	flags.String("client-p12-password", "", "Password for the PKCS#12 client identity (optional; sensitive)")
+	flags.String("client-p12-base64-env-var", "", "Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key")
+	flags.String("client-p12-password-env-var", "", "Name of the environment variable containing the PKCS#12 password (optional)")
 }

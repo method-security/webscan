@@ -850,8 +850,9 @@ func (a *WebScan) InitEnumerateCommand() {
 	enumerateCmd.AddCommand(enumerateContainerRegistryCmd)
 	// JavaScript Command
 	enumerateJavascriptCmd := &cobra.Command{
-		Use:   "javascript",
-		Short: "Analyze JavaScript bundles for endpoints, secrets and declared chunks",
+		Use:               "javascript",
+		PersistentPreRunE: a.clientCertificatePreRunE,
+		Short:             "Analyze JavaScript bundles for endpoints, secrets and declared chunks",
 		Long: `Analyze the JavaScript an application serves, extracting API endpoints, configuration and
 secrets. Targets may be pages or bundles: a page contributes the scripts it declares, a bundle is
 analyzed directly. Lazily-loaded chunks are resolved from a bundle's own chunk manifest rather than
@@ -950,6 +951,7 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 
 			// Generate config
 			config := getEnumerateJavascriptConfig(targets, followChunks, fetchSourceMaps, maxArtifacts, analysisWindowBytes, analysisWindowOverlapBytes, ignoreCrossDomainEndpoints, maxRedirects, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.Headers, err = requesthelpers.ParseHeaderPairs(headerPairs)
 			if err != nil {
 				a.OutputSignal.AddError(err)
@@ -984,6 +986,7 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 	// User Agent Flag
 	enumerateJavascriptCmd.Flags().String("user-agent", "RANDOM", "User-Agent preset (RANDOM, CHROME, FIREFOX, SAFARI, EDGE)")
 	// Authenticated-fetch Flags
+	addClientCertificateFlags(enumerateJavascriptCmd.Flags())
 	enumerateJavascriptCmd.Flags().StringArray("header", []string{}, "Request header as 'Name: Value' (repeatable)")
 	enumerateJavascriptCmd.Flags().StringArray("cookie", []string{}, "Cookie as 'name=value' (repeatable)")
 

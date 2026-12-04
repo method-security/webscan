@@ -99,6 +99,30 @@ Global Flags:
 ```bash
 webscan enumerate javascript --targets https://example.com
 ```
+
+For applications requiring mutual TLS, supply a base64-encoded PKCS#12 (`.p12`/`.pfx`)
+bundle containing the client certificate and private key. For example, with the bundle
+and its password already in environment variables:
+
+```bash
+webscan enumerate javascript --targets https://example.com \
+  --client-p12-base64-env-var WEBSCAN_P12_BASE64 \
+  --client-p12-password-env-var WEBSCAN_P12_PASSWORD
+```
+
+Omit the password flag for an empty-password bundle. Direct values can instead be passed
+with `--client-p12-base64` and `--client-p12-password`; each direct flag is mutually
+exclusive with its corresponding environment-variable flag.
+
+The credential is decoded in memory and used for pages, bundles, chunks, and optional
+source maps. With a credential active, all targets must explicitly use HTTPS. Requests
+and redirects are restricted to the host-and-port combinations in `--targets`, including
+discovered scripts: an unlisted CDN origin is blocked. Add a trusted CDN bundle URL to
+`--targets` only if it should also receive this identity. Reports record only the variable
+names in `clientP12Base64EnvVar` and `clientP12PasswordEnvVar`, never the bundle or password.
+`--verify-tls` independently controls server-certificate verification. HTTPS proxies
+are unsupported with client certificates; HTTP CONNECT and SOCKS proxies are supported.
+
 #### Help Text
 ```bash
 webscan enumerate javascript -h
@@ -113,6 +137,10 @@ Usage:
 Flags:
       --analysis-window-bytes int           Bytes of source analyzed per parse (default 262144)
       --analysis-window-overlap-bytes int   Bytes each analysis window overlaps the previous one (default 65536)
+      --client-p12-base64 string             Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets
+      --client-p12-base64-env-var string     Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key
+      --client-p12-password string           Password for the PKCS#12 client identity (optional; sensitive)
+      --client-p12-password-env-var string   Name of the environment variable containing the PKCS#12 password (optional)
       --cookie stringArray                  Cookie as 'name=value' (repeatable)
       --fetch-source-maps                   Fetch the source map published beside each artifact, when one is
       --follow-chunks                       Resolve and analyze the lazily-loaded chunks the bundle's runtime declares (default true)

@@ -36,31 +36,15 @@ func (a *WebScan) InitDiscoverCommand() {
 	// Discover Command
 	// Subcommands: application, directory, page, request, probe, route, saas, wordlist, witness
 	discoverCmd := &cobra.Command{
-		Use:   "discover",
-		Short: "Perform various discovery scans",
-		Long:  `Perform various discovery scans to identify web applications, directories, routes, and static assets.`,
-		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
-			if err := a.RootCmd.PersistentPreRunE(cmd, args); err != nil {
-				return err
-			}
-			if err := configureDiscoverClientCertificate(cmd); err != nil {
-				a.OutputSignal.AddError(err)
-				// Cobra skips post-run hooks on pre-run errors, so emit the error signal here.
-				if a.RootCmd.PersistentPostRunE != nil {
-					return errors.Join(err, a.RootCmd.PersistentPostRunE(cmd, args))
-				}
-				return err
-			}
-			return nil
-		},
+		Use:               "discover",
+		Short:             "Perform various discovery scans",
+		Long:              `Perform various discovery scans to identify web applications, directories, routes, and static assets.`,
+		PersistentPreRunE: a.clientCertificatePreRunE,
 	}
 
 	// General Discover Flags
 	discoverCmd.PersistentFlags().Bool("ignore-cross-domain-redirects", true, "If true, do not follow redirects to a different domain and treat them as errors")
-	discoverCmd.PersistentFlags().String("client-p12-base64", "", "Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets")
-	discoverCmd.PersistentFlags().String("client-p12-password", "", "Password for the PKCS#12 client identity (optional; sensitive)")
-	discoverCmd.PersistentFlags().String("client-p12-base64-env-var", "", "Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key")
-	discoverCmd.PersistentFlags().String("client-p12-password-env-var", "", "Name of the environment variable containing the PKCS#12 password (optional)")
+	addClientCertificateFlags(discoverCmd.PersistentFlags())
 
 	// Application Command
 	discoverApplicationCmd := &cobra.Command{

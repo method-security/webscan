@@ -100,7 +100,24 @@ Global Flags:
 webscan enumerate javascript --targets https://example.com
 ```
 
-For applications requiring mutual TLS, supply a base64-encoded PKCS#12 (`.p12`/`.pfx`)
+For applications requiring mutual TLS, you can supply one combined PEM value containing
+the client certificate, optional chain certificates, and its matching **unencrypted**
+private key. Place the client certificate before any chain certificates. The private
+key block can appear before or after the certificates.
+
+```bash
+webscan enumerate javascript --targets https://example.com \
+  --client-pem-env-var WEBSCAN_CLIENT_PEM
+```
+
+`WEBSCAN_CLIENT_PEM` must contain the actual multiline PEM text, not a file path or an
+extra base64 encoding. Alternatively, pass that text directly with `--client-pem`.
+These two flags are mutually exclusive and cannot be combined with P12 bundle or
+password flags. Encrypted PEM private keys are not supported. The report records only
+`clientPemEnvVar` when the environment-variable flag is used. Standard HTTP discovery
+commands accept these same PEM flags.
+
+Alternatively, supply a base64-encoded PKCS#12 (`.p12`/`.pfx`)
 bundle containing the client certificate and private key. For example, with the bundle
 and its password already in environment variables:
 
@@ -137,6 +154,8 @@ Usage:
 Flags:
       --analysis-window-bytes int           Bytes of source analyzed per parse (default 262144)
       --analysis-window-overlap-bytes int   Bytes each analysis window overlaps the previous one (default 65536)
+      --client-pem string                    Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets
+      --client-pem-env-var string            Name of the environment variable containing the combined client PEM text
       --client-p12-base64 string             Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets
       --client-p12-base64-env-var string     Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key
       --client-p12-password string           Password for the PKCS#12 client identity (optional; sensitive)

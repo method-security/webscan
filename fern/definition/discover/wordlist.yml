@@ -3,6 +3,7 @@ imports:
 types:
   DiscoverWordlistConfig:
     properties:
+      clientPemEnvVar: optional<string>
       clientP12Base64EnvVar: optional<string>
       clientP12PasswordEnvVar: optional<string>
       target: string

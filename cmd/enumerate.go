@@ -952,6 +952,7 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 			// Generate config
 			config := getEnumerateJavascriptConfig(targets, followChunks, fetchSourceMaps, maxArtifacts, analysisWindowBytes, analysisWindowOverlapBytes, ignoreCrossDomainEndpoints, maxRedirects, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset)
 			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
 			config.Headers, err = requesthelpers.ParseHeaderPairs(headerPairs)
 			if err != nil {
 				a.OutputSignal.AddError(err)

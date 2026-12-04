@@ -11,6 +11,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"io"
 	"log"
 	"math/big"
@@ -57,6 +58,68 @@ func clientBundle(t *testing.T, password string) string {
 		t.Fatal(err)
 	}
 	return base64.StdEncoding.EncodeToString(bundle)
+}
+
+func TestCombinedPEMClientCertificate(t *testing.T) {
+	ctx, err := appconfig.WithClientCertificate(context.Background(), clientBundle(t, ""), "", []string{"https://example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := appconfig.GetClientCertificate(ctx).TLSIdentity()
+	keyDER, err := x509.MarshalPKCS8PrivateKey(identity.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
+	certPEM := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: identity.Certificate[0]}))
+	combined := keyPEM + certPEM
+	t.Setenv("TEST_CLIENT_PEM", combined)
+	var authenticated atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.TLS.PeerCertificates) == 0 || r.TLS.PeerCertificates[0].Subject.CommonName != "webscan-test-client" {
+			t.Error("client identity was not presented")
+		}
+		authenticated.Add(1)
+		_, _ = io.WriteString(w, "authenticated")
+	}))
+	server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+	server.StartTLS()
+	defer server.Close()
+	for _, flags := range [][]string{{"--client-pem", combined}, {"--client-pem-env-var", "TEST_CLIENT_PEM"}} {
+		app, logs, err := executeDiscover(t, append([]string{"request", "--target", server.URL, "--retries", "0"}, flags...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		report := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
+		if len(report.Errors) != 0 {
+			t.Fatalf("PEM mTLS failed: %v", report.Errors)
+		}
+		serialized, err := json.Marshal(report)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(serialized)+logs, "PRIVATE KEY") || strings.Contains(string(serialized)+logs, base64.StdEncoding.EncodeToString(keyDER)) {
+			t.Fatal("private key leaked into output")
+		}
+		if flags[0] == "--client-pem-env-var" && (report.Config.ClientPemEnvVar == nil || *report.Config.ClientPemEnvVar != "TEST_CLIENT_PEM") {
+			t.Fatal("missing PEM environment-variable name")
+		}
+	}
+	if authenticated.Load() != 2 {
+		t.Fatalf("expected two authenticated requests, got %d", authenticated.Load())
+	}
+	for _, flags := range [][]string{
+		{"--client-pem", ""},
+		{"--client-pem", certPEM},
+		{"--client-pem", keyPEM},
+		{"--client-pem", combined, "--client-pem-env-var", "TEST_CLIENT_PEM"},
+		{"--client-pem", combined, "--client-p12-base64", "unused"},
+		{"--client-pem", combined, "--client-p12-password", "unused"},
+	} {
+		if _, _, err := executeDiscover(t, append([]string{"request", "--target", server.URL}, flags...)...); err == nil {
+			t.Fatal("invalid or conflicting PEM input accepted")
+		}
+	}
 }
 
 func executeDiscover(t *testing.T, args ...string) (*WebScan, string, error) {

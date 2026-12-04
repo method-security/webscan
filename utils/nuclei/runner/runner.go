@@ -340,6 +340,12 @@ func Run(ctx context.Context, cfg Config, reportBuilder *report.Builder) ([]*nuc
 	if err != nil {
 		return nil, err
 	}
+	cleanupCertificate, err := configureClientCertificate(scanCtx, eng)
+	if err != nil {
+		eng.Close()
+		return nil, err
+	}
+	defer cleanupCertificate()
 	defer eng.Close()
 
 	eng.Options().MatcherStatus = false

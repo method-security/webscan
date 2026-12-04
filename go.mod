@@ -15,6 +15,7 @@ require (
 	github.com/palantir/witchcraft-go-logging v1.76.0
 	github.com/pb33f/go-yaml v0.2.0
 	github.com/pb33f/libopenapi v0.44.0
+	github.com/projectdiscovery/fastdialer v0.6.4
 	github.com/projectdiscovery/gologger v1.1.77
 	github.com/projectdiscovery/nuclei/v3 v3.11.1
 	github.com/projectdiscovery/useragent v0.0.110
@@ -25,6 +26,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/ysmood/gson v0.7.3
 	go.yaml.in/yaml/v4 v4.0.0
+	golang.org/x/net v0.63.0
 	golang.org/x/time v0.16.0
 	software.sslmate.com/src/go-pkcs12 v0.7.4
 )
@@ -299,7 +301,6 @@ require (
 	github.com/projectdiscovery/cdncheck v1.4.0 // indirect
 	github.com/projectdiscovery/clistats v0.1.11 // indirect
 	github.com/projectdiscovery/dsl v0.9.4 // indirect
-	github.com/projectdiscovery/fastdialer v0.6.4 // indirect
 	github.com/projectdiscovery/fasttemplate v0.0.2 // indirect
 	github.com/projectdiscovery/freeport v0.0.8 // indirect
 	github.com/projectdiscovery/gcache v0.0.0-20241015120333-12546c6e3f4c // indirect
@@ -420,7 +421,6 @@ require (
 	golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
 	golang.org/x/exp v0.0.0-20261121134650-e1094eeca1b5 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect

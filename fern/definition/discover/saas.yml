@@ -18,6 +18,10 @@ types:
   # CLI Config
   DiscoverSaasConfig:
     properties:
+      clientPemEnvVar: optional<string>
+      clientP12Base64EnvVar: optional<string>
+      clientP12PasswordEnvVar: optional<string>
+      clientCertificateTargets: optional<list<string>>
       orgs: list<string>
       saasCompanies: optional<list<string>>
       ssoCompanies: optional<list<string>>

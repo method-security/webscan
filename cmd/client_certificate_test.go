@@ -214,9 +214,6 @@ func TestDiscoverClientCertificateErrors(t *testing.T) {
 		{"bad base64", []string{"request", "--target", "https://example.com", "--client-p12-base64", "secret-invalid!"}, "base64-encoded"},
 		{"not PKCS12", []string{"request", "--target", "https://example.com", "--client-p12-base64", "bm90LWEtYnVuZGxl"}, "check its format and password"},
 		{"bad password", []string{"request", "--target", "https://example.com", "--client-p12-base64", encoded, "--client-p12-password", "private-password"}, "check its format and password"},
-		{"browser", []string{"page", "--target", "https://example.com", "--client-p12-base64", encoded}, "require --request-method STANDARD"},
-		{"nuclei", []string{"application", "--targets", "https://example.com", "--client-p12-base64", encoded}, "not supported"},
-		{"saas", []string{"saas", "--client-p12-base64", encoded}, "not supported"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, output, err := executeDiscover(t, tc.args...)
@@ -307,23 +304,6 @@ func TestClientCertificateOriginScope(t *testing.T) {
 	for _, target := range []string{"http://example.com", "https://example.com:8443", "https://sub.example.com", "https://example.com.evil.test"} {
 		if identity.Allows(target) {
 			t.Errorf("unexpected origin allowed: %s", target)
-		}
-	}
-}
-
-func TestClientCertificateBrowserModesRejected(t *testing.T) {
-	for _, command := range []string{"page", "probe", "route", "witness"} {
-		for _, method := range []string{"HEADLESS", "BROWSERBASE"} {
-			t.Run(command+method, func(t *testing.T) {
-				_, _, err := executeDiscover(t, command, "--request-method", method, "--client-p12-base64", "unused")
-				if err == nil || !strings.Contains(err.Error(), "require --request-method STANDARD") {
-					t.Fatalf("expected unsupported browser mode error, got %v", err)
-				}
-			})
-		}
-		_, help, err := executeDiscover(t, command, "--help")
-		if err != nil || !strings.Contains(help, "browserbase") {
-			t.Fatalf("Browserbase missing from CLI: %v", err)
 		}
 	}
 }

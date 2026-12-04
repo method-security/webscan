@@ -59,7 +59,7 @@ func (a *WebScan) InitRootCommand() {
 		Use:   "webscan",
 		Short: "Perform a web scan against a target",
 		Long:  `Perform a web scan against a target`,
-		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			format, err := validateOutputFormat(outputFormat)
 			if err != nil {
 				return err
@@ -74,7 +74,7 @@ func (a *WebScan) InitRootCommand() {
 			ctx := svc1log.WithLogger(cmd.Context(), config.InitializeLogging(cmd, &a.RootFlags))
 			ctx = config.SetProxyConfig(ctx, a.RootFlags.HttpProxy, a.RootFlags.SocksProxy)
 			cmd.SetContext(ctx)
-			return nil
+			return a.clientCertificatePreRunE(cmd, args)
 		},
 		PersistentPostRunE: func(cmd *cobra.Command, _ []string) error {
 			completedAt := datetime.DateTime(time.Now())
@@ -91,6 +91,7 @@ func (a *WebScan) InitRootCommand() {
 	}
 
 	// Root flags
+	addClientCertificateFlags(a.RootCmd.PersistentFlags())
 	a.RootCmd.PersistentFlags().BoolVarP(&a.RootFlags.Quiet, "quiet", "q", false, "Suppress output")
 	a.RootCmd.PersistentFlags().BoolVarP(&a.RootFlags.Verbose, "verbose", "v", false, "Verbose output")
 	a.RootCmd.PersistentFlags().StringVarP(&outputFile, "output-file", "f", "", "Path to output file. If blank, will output to STDOUT")

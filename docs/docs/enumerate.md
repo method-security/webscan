@@ -114,8 +114,8 @@ webscan enumerate javascript --targets https://example.com \
 extra base64 encoding. Alternatively, pass that text directly with `--client-pem`.
 These two flags are mutually exclusive and cannot be combined with P12 bundle or
 password flags. Encrypted PEM private keys are not supported. The report records only
-`clientPemEnvVar` when the environment-variable flag is used. Standard HTTP discovery
-commands accept these same PEM flags.
+`clientPemEnvVar` when the environment-variable flag is used. All discovery, enumeration, and pentest commands inherit these same PEM flags; see
+[client certificates](./index.md#client-certificates-mutual-tls) for backend details.
 
 Alternatively, supply a base64-encoded PKCS#12 (`.p12`/`.pfx`)
 bundle containing the client certificate and private key. For example, with the bundle
@@ -134,8 +134,8 @@ exclusive with its corresponding environment-variable flag.
 The credential is decoded in memory and used for pages, bundles, chunks, and optional
 source maps. With a credential active, all targets must explicitly use HTTPS. Requests
 and redirects are restricted to the host-and-port combinations in `--targets`, including
-discovered scripts: an unlisted CDN origin is blocked. Add a trusted CDN bundle URL to
-`--targets` only if it should also receive this identity. Reports record only the variable
+discovered scripts: an unlisted CDN origin is blocked. Add a trusted CDN URL to
+`--client-certificate-targets` only if it should also receive this identity. Reports record only the variable
 names in `clientP12Base64EnvVar` and `clientP12PasswordEnvVar`, never the bundle or password.
 `--verify-tls` independently controls server-certificate verification. HTTPS proxies
 are unsupported with client certificates; HTTP CONNECT and SOCKS proxies are supported.
@@ -156,7 +156,7 @@ Flags:
       --analysis-window-overlap-bytes int   Bytes each analysis window overlaps the previous one (default 65536)
       --client-pem string                    Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets
       --client-pem-env-var string            Name of the environment variable containing the combined client PEM text
-      --client-p12-base64 string             Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets
+      --client-p12-base64 string             Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; scoped to explicit HTTPS targets
       --client-p12-base64-env-var string     Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key
       --client-p12-password string           Password for the PKCS#12 client identity (optional; sensitive)
       --client-p12-password-env-var string   Name of the environment variable containing the PKCS#12 password (optional)

@@ -5,6 +5,7 @@ types:
   # Config Struct
   EnumerateJavascriptConfig:
     properties:
+      clientCertificateTargets: optional<list<string>>
       targets: list<string>
       clientPemEnvVar: optional<string>
       clientP12Base64EnvVar: optional<string>

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	// Internal
+	appconfig "github.com/Method-Security/webscan/internal/config"
 	// Generated
 	common "github.com/Method-Security/webscan/generated/go/common"
 	standardhelpers "github.com/Method-Security/webscan/utils/request/standard/helpers"
@@ -200,6 +202,9 @@ func (b *Requester) sendRequestWithArtifactsOnce(ctx context.Context, config com
 	if err != nil {
 		return report, screenshot, metadata, fmt.Errorf("URL construction failed: %v", err)
 	}
+	if credential := appconfig.GetClientCertificate(ctx); credential != nil && !credential.Allows(*constructedURL) {
+		return report, screenshot, metadata, fmt.Errorf("client certificate request blocked: destination is outside the explicit HTTPS targets")
+	}
 	log.Info("Requesting", svc1log.SafeParam("url", *constructedURL))
 
 	// Initialize browser if not already done
@@ -260,6 +265,18 @@ func (b *Requester) sendRequestWithArtifactsOnce(ctx context.Context, config com
 			svc1log.SafeParam("configTimeout", config.Timeout),
 			svc1log.SafeParam("domStabilizeTime", b.MinDOMStabalizeTimeSeconds),
 			svc1log.SafeParam("totalPageTimeout", int(pageTimeout.Seconds())))
+
+		stopCertificateBridge, bridgeErr := installClientCertificateBridge(ctx, page, config, func(err error) {
+			select {
+			case browsersErr <- err:
+			default:
+			}
+		})
+		if bridgeErr != nil {
+			browsersErr <- bridgeErr
+			return
+		}
+		defer stopCertificateBridge()
 
 		// Apply user-agent override only when an explicit non-random preset was
 		// supplied. We never override on RANDOM/empty because every browser

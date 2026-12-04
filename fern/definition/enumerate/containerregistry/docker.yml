@@ -5,6 +5,10 @@ types:
   # Config Struct
   EnumerateDockerConfig:
     properties:
+      clientPemEnvVar: optional<string>
+      clientP12Base64EnvVar: optional<string>
+      clientP12PasswordEnvVar: optional<string>
+      clientCertificateTargets: optional<list<string>>
       targets: list<string>
       verifyTls: boolean
       timeout: integer

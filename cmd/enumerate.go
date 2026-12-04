@@ -140,6 +140,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			}
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumerateapiapplication.PerformAppEnumerateGraphQL(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -256,6 +263,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			}
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumerateapiapplication.PerformAppEnumerateSwagger(cmd.Context(), config, headlessPath)
 			a.OutputSignal.Content = report
 		},
@@ -338,6 +352,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			config := getEnumerateKubeConfig(target, verifyTLS, timeout, sleep, jitter, userAgentPreset)
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumeratekube.PerformAppEnumerateKube(cmd.Context(), &config)
 			a.OutputSignal.Content = report
 		},
@@ -482,6 +503,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			config := getEnumerateWordpressPluginsConfig(targets, plugins, PluginsFileSizeEnum, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset)
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumeratecms.PerformAppEnumerateCMSWordpressPlugins(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -625,6 +653,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			config := getEnumerateDrupalModulesConfig(targets, modules, modulesFileSizeEnum, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset)
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumeratecms.PerformAppEnumerateCMSDrupalModules(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -730,6 +765,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			config := getEnumerateGeneralRateLimitConfig(targets, maxRequests, sleep, jitter, verifyTLS, timeout, threads, userAgentPreset)
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumerategeneral.PerformGeneralRatelimit(cmd.Context(), &config)
 			a.OutputSignal.Content = report
 		},
@@ -825,6 +867,13 @@ func (a *WebScan) InitEnumerateCommand() {
 			config := getEnumerateDockerConfig(targets, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset)
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumeratedocker.PerformAppEnumerateContainerRegistryDocker(cmd.Context(), &config)
 			a.OutputSignal.Content = report
 		},
@@ -850,9 +899,9 @@ func (a *WebScan) InitEnumerateCommand() {
 	enumerateCmd.AddCommand(enumerateContainerRegistryCmd)
 	// JavaScript Command
 	enumerateJavascriptCmd := &cobra.Command{
-		Use:               "javascript",
-		PersistentPreRunE: a.clientCertificatePreRunE,
-		Short:             "Analyze JavaScript bundles for endpoints, secrets and declared chunks",
+		Use: "javascript",
+
+		Short: "Analyze JavaScript bundles for endpoints, secrets and declared chunks",
 		Long: `Analyze the JavaScript an application serves, extracting API endpoints, configuration and
 secrets. Targets may be pages or bundles: a page contributes the scripts it declares, a bundle is
 analyzed directly. Lazily-loaded chunks are resolved from a bundle's own chunk manifest rather than
@@ -951,8 +1000,6 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 
 			// Generate config
 			config := getEnumerateJavascriptConfig(targets, followChunks, fetchSourceMaps, maxArtifacts, analysisWindowBytes, analysisWindowOverlapBytes, ignoreCrossDomainEndpoints, maxRedirects, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
 			config.Headers, err = requesthelpers.ParseHeaderPairs(headerPairs)
 			if err != nil {
 				a.OutputSignal.AddError(err)
@@ -965,6 +1012,13 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 			}
 
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := enumeratejavascript.PerformJavascriptEnumeration(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -987,7 +1041,6 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 	// User Agent Flag
 	enumerateJavascriptCmd.Flags().String("user-agent", "RANDOM", "User-Agent preset (RANDOM, CHROME, FIREFOX, SAFARI, EDGE)")
 	// Authenticated-fetch Flags
-	addClientCertificateFlags(enumerateJavascriptCmd.Flags())
 	enumerateJavascriptCmd.Flags().StringArray("header", []string{}, "Request header as 'Name: Value' (repeatable)")
 	enumerateJavascriptCmd.Flags().StringArray("cookie", []string{}, "Cookie as 'name=value' (repeatable)")
 

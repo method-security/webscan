@@ -36,15 +36,13 @@ func (a *WebScan) InitDiscoverCommand() {
 	// Discover Command
 	// Subcommands: application, directory, page, request, probe, route, saas, wordlist, witness
 	discoverCmd := &cobra.Command{
-		Use:               "discover",
-		Short:             "Perform various discovery scans",
-		Long:              `Perform various discovery scans to identify web applications, directories, routes, and static assets.`,
-		PersistentPreRunE: a.clientCertificatePreRunE,
+		Use:   "discover",
+		Short: "Perform various discovery scans",
+		Long:  `Perform various discovery scans to identify web applications, directories, routes, and static assets.`,
 	}
 
 	// General Discover Flags
 	discoverCmd.PersistentFlags().Bool("ignore-cross-domain-redirects", true, "If true, do not follow redirects to a different domain and treat them as errors")
-	addClientCertificateFlags(discoverCmd.PersistentFlags())
 
 	// Application Command
 	discoverApplicationCmd := &cobra.Command{
@@ -125,6 +123,13 @@ func (a *WebScan) InitDiscoverCommand() {
 				return
 			}
 			// Generate report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report, err := discoverapplication.LaunchFingerprintEngine(cmd.Context(), config)
 			if err != nil {
 				a.OutputSignal.AddError(err)
@@ -356,8 +361,6 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate a report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
 			rep, err := discoverdirectory.RunDirectoryDiscovery(cmd.Context(), config)
 			if err != nil {
 				a.OutputSignal.AddError(err)
@@ -526,8 +529,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate a report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := discoverpage.PerformPageCapture(ctx, config, requestMethodConfig.BrowserbaseSecrets)
 			a.OutputSignal.Content = report
 		},
@@ -754,8 +762,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := discoverrequest.PerformRequest(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -887,8 +900,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report, err := discoverprobe.PerformWebProbe(cmd.Context(), config, requestMethodConfig.BrowserbaseSecrets)
 			if err != nil {
 				a.OutputSignal.AddError(err)
@@ -1067,8 +1085,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate a report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := discoverroute.PerformRouteCapture(cmd.Context(), config, requestMethodConfig.BrowserbaseSecrets)
 			a.OutputSignal.Content = report
 		},
@@ -1246,6 +1269,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			config := getDiscoverSaasConfig(orgs, saasCompanies, ssoCompanies, maxRedirects, verifyTLS, timeout, sleep, jitter, threads, userAgentPreset, requestMethodEnum, requestMethodConfig.HeadlessConfig, requestMethodConfig.BrowserbaseConfig)
 
 			// Generate the report
+			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report, err := discoversaas.LaunchDiscoverSaas(cmd.Context(), config, *filteredSaasFingerprints, *filteredSsoFingerprints, requestMethodConfig.BrowserbaseSecrets)
 			if err != nil {
 				a.OutputSignal.AddError(err)
@@ -1373,8 +1403,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			config := getDiscoverWordlistConfig(target, minWordLength, spiderDepth, includeMetadata, includeComments, includeAltText, ignoreCrossDomain, verifyTLS, timeout, threads, sleep, jitter, userAgentPreset)
 
 			// Generate a report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := discoverwordlist.PerformWordlistCapture(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -1519,8 +1554,13 @@ func (a *WebScan) InitDiscoverCommand() {
 			}
 
 			// Generate report
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
+			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
+			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
+			if err != nil {
+				a.OutputSignal.AddError(err)
+				return
+			}
 			report := discoverwitness.PerformWitnessCapture(ctx, config, requestMethodConfig.BrowserbaseSecrets)
 			a.OutputSignal.Content = report
 		},

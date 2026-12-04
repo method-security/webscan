@@ -3,7 +3,6 @@ package cmd
 import (
 	"errors"
 	"os"
-	"strings"
 
 	"github.com/Method-Security/webscan/internal/config"
 	"github.com/spf13/cobra"
@@ -11,9 +10,6 @@ import (
 )
 
 func (a *WebScan) clientCertificatePreRunE(cmd *cobra.Command, args []string) error {
-	if err := a.RootCmd.PersistentPreRunE(cmd, args); err != nil {
-		return err
-	}
 	if err := configureClientCertificate(cmd); err != nil {
 		a.OutputSignal.AddError(err)
 		// Cobra skips post-run hooks on pre-run errors, so emit the error signal here.
@@ -47,18 +43,6 @@ func configureClientCertificate(cmd *cobra.Command) error {
 		}
 		return nil
 	}
-	if cmd.Name() == "application" || cmd.Name() == "saas" {
-		return errors.New("client certificate flags are supported only by standard HTTP discover commands; application and saas are not supported")
-	}
-	if cmd.Flags().Lookup("request-method") != nil {
-		method, err := cmd.Flags().GetString("request-method")
-		if err != nil {
-			return err
-		}
-		if !strings.EqualFold(method, "standard") {
-			return errors.New("client certificate flags require --request-method STANDARD; browser-backed modes are not supported")
-		}
-	}
 	var targets []string
 	if cmd.Flags().Lookup("targets") != nil {
 		targets, err = cmd.Flags().GetStringSlice("targets")
@@ -70,6 +54,11 @@ func configureClientCertificate(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	additionalTargets, err := cmd.Flags().GetStringSlice("client-certificate-targets")
+	if err != nil {
+		return err
+	}
+	targets = append(targets, additionalTargets...)
 	configure := config.WithClientCertificate
 	if cmd.Name() == "probe" {
 		configure = config.WithProbeClientCertificate
@@ -132,9 +121,10 @@ func clientCertificateEnvironmentNames(cmd *cobra.Command) (*string, *string) {
 }
 
 func addClientCertificateFlags(flags *pflag.FlagSet) {
+	flags.StringSlice("client-certificate-targets", nil, "Additional explicit HTTPS URLs allowed to receive the client identity; required for commands without target URLs, such as SaaS discovery")
 	flags.String("client-pem", "", "Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets")
 	flags.String("client-pem-env-var", "", "Name of the environment variable containing the combined client PEM text")
-	flags.String("client-p12-base64", "", "Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; standard HTTP modes only, scoped to explicit HTTPS targets")
+	flags.String("client-p12-base64", "", "Base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key; scoped to explicit HTTPS targets")
 	flags.String("client-p12-password", "", "Password for the PKCS#12 client identity (optional; sensitive)")
 	flags.String("client-p12-base64-env-var", "", "Name of the environment variable containing the base64-encoded PKCS#12 (.p12/.pfx) bundle containing the client certificate and private key")
 	flags.String("client-p12-password-env-var", "", "Name of the environment variable containing the PKCS#12 password (optional)")

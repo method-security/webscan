@@ -62,6 +62,10 @@ types:
       fields: optional<list<string>>
   EnumerateGraphqlConfig:
     properties:
+      clientPemEnvVar: optional<string>
+      clientP12Base64EnvVar: optional<string>
+      clientP12PasswordEnvVar: optional<string>
+      clientCertificateTargets: optional<list<string>>
       target: string
       headers: optional<map<string, string>>
       cookies: optional<map<string, string>>

@@ -106,20 +106,6 @@ func clientCertificateValue(cmd *cobra.Command, valueFlag, envFlag string) (stri
 	return value, cmd.Flags().Changed(valueFlag), nil
 }
 
-// Only variable names, never their secret contents, belong in report configs.
-func clientCertificateEnvironmentNames(cmd *cobra.Command) (*string, *string) {
-	var bundle, password *string
-	if cmd.Flags().Changed("client-p12-base64-env-var") {
-		name, _ := cmd.Flags().GetString("client-p12-base64-env-var")
-		bundle = &name
-	}
-	if cmd.Flags().Changed("client-p12-password-env-var") {
-		name, _ := cmd.Flags().GetString("client-p12-password-env-var")
-		password = &name
-	}
-	return bundle, password
-}
-
 func addClientCertificateFlags(flags *pflag.FlagSet) {
 	flags.StringSlice("client-certificate-targets", nil, "Additional explicit HTTPS URLs allowed to receive the client identity; required for commands without target URLs, such as SaaS discovery")
 	flags.String("client-pem", "", "Combined PEM text containing the client certificate, optional chain, and matching unencrypted private key; scoped to explicit HTTPS targets")

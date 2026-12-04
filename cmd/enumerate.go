@@ -141,12 +141,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumerateapiapplication.PerformAppEnumerateGraphQL(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -264,12 +258,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumerateapiapplication.PerformAppEnumerateSwagger(cmd.Context(), config, headlessPath)
 			a.OutputSignal.Content = report
 		},
@@ -353,12 +341,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumeratekube.PerformAppEnumerateKube(cmd.Context(), &config)
 			a.OutputSignal.Content = report
 		},
@@ -504,12 +486,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumeratecms.PerformAppEnumerateCMSWordpressPlugins(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -654,12 +630,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumeratecms.PerformAppEnumerateCMSDrupalModules(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},
@@ -766,12 +736,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumerategeneral.PerformGeneralRatelimit(cmd.Context(), &config)
 			a.OutputSignal.Content = report
 		},
@@ -868,12 +832,6 @@ func (a *WebScan) InitEnumerateCommand() {
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumeratedocker.PerformAppEnumerateContainerRegistryDocker(cmd.Context(), &config)
 			a.OutputSignal.Content = report
 		},
@@ -1013,12 +971,6 @@ a deduplicated set before anything is retrieved, so a bundle shared by many page
 
 			// Generate report
 			config.ClientPemEnvVar = clientPEMEnvironmentName(cmd)
-			config.ClientP12Base64EnvVar, config.ClientP12PasswordEnvVar = clientCertificateEnvironmentNames(cmd)
-			config.ClientCertificateTargets, err = cmd.Flags().GetStringSlice("client-certificate-targets")
-			if err != nil {
-				a.OutputSignal.AddError(err)
-				return
-			}
 			report := enumeratejavascript.PerformJavascriptEnumeration(cmd.Context(), config)
 			a.OutputSignal.Content = report
 		},

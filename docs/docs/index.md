@@ -50,8 +50,8 @@ webscan discover page --target https://app.example.com --request-method HEADLESS
   --client-pem-env-var WEBSCAN_CLIENT_PEM
 ```
 
-Credentials remain in memory, including in Nuclei. Fern reports store only the input
-variable names and additional certificate-target URLs. Target URLs must explicitly use
+Credentials remain in memory, including in Nuclei. Fern reports store only the PEM input
+variable name (`clientPemEnvVar`). Target URLs must explicitly use
 HTTPS; `discover probe` skips HTTP targets. Unlisted hosts and ports cannot receive the
 identity. Add a trusted CDN URL to `--client-certificate-targets` if its requests need the
 same certificate.

@@ -5,9 +5,6 @@ types:
   EnumerateSwaggerConfig:
     properties:
       clientPemEnvVar: optional<string>
-      clientP12Base64EnvVar: optional<string>
-      clientP12PasswordEnvVar: optional<string>
-      clientCertificateTargets: optional<list<string>>
       target: string
       timeout: integer
       userAgent: method.UserAgentPreset

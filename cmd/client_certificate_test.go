@@ -326,14 +326,11 @@ func TestClientCertificateEnvironment(t *testing.T) {
 		t.Fatalf("environment identity failed: %v", err)
 	}
 	report := app.OutputSignal.Content.(*discover.DiscoverRequestReport)
-	if report.Config.ClientP12Base64EnvVar == nil || *report.Config.ClientP12Base64EnvVar != "TEST_CLIENT_BUNDLE" || report.Config.ClientP12PasswordEnvVar == nil || *report.Config.ClientP12PasswordEnvVar != "TEST_CLIENT_PASSWORD" {
-		t.Fatal("signal did not record environment-variable names")
-	}
 	serialized, err := json.Marshal(report)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(serialized), password) || strings.Contains(string(serialized), encoded) {
+	if strings.Contains(string(serialized), "clientP12") || strings.Contains(string(serialized), "clientCertificateTargets") || strings.Contains(string(serialized), password) || strings.Contains(string(serialized), encoded) {
 		t.Fatal("credential leaked into signal")
 	}
 	_, _, err = executeDiscover(t, "request", "--target", server.URL, "--client-p12-base64", "invalid!")

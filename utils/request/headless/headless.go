@@ -3,6 +3,7 @@ package headless
 import (
 	// Standard
 	"context"
+	"errors"
 	"fmt"
 	stdlog "log"
 	"os"
@@ -23,7 +24,6 @@ import (
 	// External
 	rod "github.com/go-rod/rod"
 	launcher "github.com/go-rod/rod/lib/launcher"
-	"github.com/go-rod/rod/lib/launcher/flags"
 	proto "github.com/go-rod/rod/lib/proto"
 	svc1log "github.com/palantir/witchcraft-go-logging/wlog/svclog/svc1log"
 )
@@ -79,10 +79,12 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 	}
 	browserURL, err := launch.Launch()
 	if err != nil {
-		launch.Kill()
-		// Cleanup waits for a launched process, which may not exist on launch failure.
-		_ = os.RemoveAll(launch.Get(flags.UserDataDir))
-		return fmt.Errorf("browser launch failed: %v", err)
+		// The request may already be cancelled. Bound cleanup independently, and
+		// do not use Launcher.Cleanup: some launch failures never close its exit channel.
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		cleanupErr := cleanupFailedLaunch(cleanupCtx, launch)
+		return errors.Join(fmt.Errorf("browser launch failed: %w", err), cleanupErr)
 	}
 
 	b.launcher = launch

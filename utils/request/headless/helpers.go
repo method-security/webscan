@@ -426,11 +426,7 @@ func (b *Requester) restartOwnedBrowser(ctx context.Context, reason string) {
 
 	log := svc1log.FromContext(ctx)
 	log.Warn("Restarting owned headless browser after transient failure", svc1log.SafeParam("reason", reason))
-	if err := b.Browser.Close(); err != nil {
-		log.Debug("Failed to close owned headless browser", svc1log.SafeParam("error", cleanErrMsg(err)))
-	}
-	b.Browser = nil
-	b.ownsBrowser = false
+	b.Close(ctx)
 }
 
 // ResetOwnedBrowser closes a browser launched by this requester so the next

@@ -3,6 +3,7 @@ package headless
 import (
 	// Standard
 	"context"
+	"errors"
 	"fmt"
 	stdlog "log"
 	"os"
@@ -32,6 +33,9 @@ import (
 // falls back to rod's auto-download, which fetches a compatible Chromium to ~/.cache/rod/browser/.
 func (b *Requester) InitializeBrowser(ctx context.Context) error {
 	log := svc1log.FromContext(ctx)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	var binPath string
 	if b.PathToBrowser != nil && *b.PathToBrowser != "" {
@@ -65,7 +69,7 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 		binPath = resolved
 	}
 
-	launchCtx, launchCancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	launchCtx, launchCancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer launchCancel()
 
 	launch := launcher.New().Headless(true).Bin(binPath).NoSandbox(true).Context(launchCtx)
@@ -75,16 +79,24 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 	}
 	browserURL, err := launch.Launch()
 	if err != nil {
-		return fmt.Errorf("browser launch failed: %v", err)
+		// The request may already be cancelled. Bound cleanup independently, and
+		// do not use Launcher.Cleanup: some launch failures never close its exit channel.
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cleanupCancel()
+		cleanupErr := cleanupFailedLaunch(cleanupCtx, launch)
+		return errors.Join(fmt.Errorf("browser launch failed: %w", err), cleanupErr)
 	}
 
+	b.launcher = launch
+	b.ownsBrowser = true
 	b.Browser = rod.New().ControlURL(browserURL).Context(ctx)
 	err = b.Browser.Connect()
 	if err != nil {
+		// Connect may not have installed a CDP client yet; terminate via the launcher.
+		b.Browser = nil
+		b.Close(ctx)
 		return fmt.Errorf("browser connection failed: %v", err)
 	}
-	b.ownsBrowser = true
-
 	return nil
 }
 

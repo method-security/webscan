@@ -249,6 +249,7 @@ func extractRoutes(ctx context.Context, httpRequestResponse *common.HttpRequestR
 			PathToBrowser:              requestConfig.HeadlessConfig.PathToBrowserShell,
 			MinDOMStabalizeTimeSeconds: requestConfig.HeadlessConfig.MinDomStabalizeTime,
 		}
+		defer browser.Close(ctx)
 		browser.SetProxyConfigFromRequest(requestConfig)
 		err := browser.InitializeBrowser(networkRouteCtx)
 		if err != nil {

@@ -94,6 +94,7 @@ func PerformPageCapture(
 		defer requestCancel()
 
 		requester := headless.NewRequester(config.Timeout, config.HeadlessConfig)
+		defer requester.Close(ctx)
 		requester.SetProxyConfigFromRequest(requestConfig)
 		var response common.HttpRequestResponse
 		var img []byte

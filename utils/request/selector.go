@@ -58,6 +58,7 @@ func SendRequest(ctx context.Context, config common.SendHttpRequestConfig) (*com
 		} else {
 			headlessRequester = headless.NewRequester(config.Timeout, config.HeadlessConfig)
 		}
+		defer headlessRequester.Close(ctx)
 		headlessRequester.SetProxyConfigFromRequest(config)
 		response, err := headlessRequester.SendRequest(requestCtx, config)
 		if err != nil {

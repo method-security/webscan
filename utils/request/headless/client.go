@@ -8,6 +8,7 @@ import (
 	// External
 	rod "github.com/go-rod/rod"
 	cdp "github.com/go-rod/rod/lib/cdp"
+	"github.com/go-rod/rod/lib/launcher"
 )
 
 // Requester manages a headless browser instance and configuration for making requests.
@@ -19,6 +20,7 @@ type Requester struct {
 	HttpProxy                  string
 	SocksProxy                 string
 	ownsBrowser                bool
+	launcher                   *launcher.Launcher
 }
 
 // NewRequester creates a new Requester with the given timeout and headless configuration.

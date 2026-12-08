@@ -25,7 +25,6 @@ import (
 	requesthelpers "github.com/Method-Security/webscan/utils/request/helpers"
 
 	// External
-	rod "github.com/go-rod/rod"
 	svc1log "github.com/palantir/witchcraft-go-logging/wlog/svclog/svc1log"
 )
 
@@ -51,7 +50,7 @@ func createSendHTTPRequestConfig(baseURL, path string, config discover.DiscoverS
 }
 
 // createSharedBrowser creates and configures a shared browser instance for reuse across requests
-func createSharedBrowser(ctx context.Context, config discover.DiscoverSaasConfig) (*rod.Browser, error) {
+func createSharedBrowser(ctx context.Context, config discover.DiscoverSaasConfig) (*headless.Requester, error) {
 	log := svc1log.FromContext(ctx)
 
 	// Create a headless requester to use its initialization logic
@@ -64,7 +63,7 @@ func createSharedBrowser(ctx context.Context, config discover.DiscoverSaasConfig
 	}
 
 	log.Info("Shared browser instance created and configured")
-	return requester.Browser, nil
+	return requester, nil
 }
 
 func LaunchDiscoverSaas(ctx context.Context, config discover.DiscoverSaasConfig, saasFingerprints discover.SaasFingerprintFile, ssoFingerprints discover.SaasFingerprintFile, browserbaseSecrets *common.BrowserbaseRequestSecrets) (*discover.DiscoverSaasReport, error) {
@@ -81,29 +80,21 @@ func LaunchDiscoverSaas(ctx context.Context, config discover.DiscoverSaasConfig,
 	errors := []string{}
 
 	// Create a single browser instance for reuse if using headless method
-	var sharedBrowser *rod.Browser
+	var sharedRequester *headless.Requester
 	if config.RequestMethod == common.RequestMethodHeadless {
 		log.Info("Creating shared browser instance for headless requests")
 
 		var err error
-		sharedBrowser, err = createSharedBrowser(ctx, config)
+		sharedRequester, err = createSharedBrowser(ctx, config)
 		if err != nil {
 			return nil, err
 		}
 
 		// Store browser in config for reuse
-		config.HeadlessConfig.Browser = sharedBrowser
+		config.HeadlessConfig.Browser = sharedRequester.Browser
 	}
 
-	// Ensure browser cleanup
-	defer func() {
-		if sharedBrowser != nil {
-			log.Info("Closing shared browser instance")
-			if err := sharedBrowser.Close(); err != nil {
-				log.Warn("Failed to close shared browser", svc1log.SafeParam("error", err.Error()))
-			}
-		}
-	}()
+	defer sharedRequester.Close(ctx)
 
 	// Determine number of concurrent goroutines
 	maxGoroutines := runtime.GOMAXPROCS(0) // Default to number of CPUs
@@ -190,12 +181,12 @@ func LaunchDiscoverSaas(ctx context.Context, config discover.DiscoverSaasConfig,
 						// Add request if company or sso page is found (Positive hit)
 						if discoversaashelpers.ShouldAddRequest(saasRequest) {
 							// Capture screenshot for positive hits if using headless method
-							if config.RequestMethod == common.RequestMethodHeadless && sharedBrowser != nil {
+							if config.RequestMethod == common.RequestMethodHeadless && sharedRequester != nil {
 								log.Info("Capturing screenshot for positive hit", svc1log.SafeParam("url", fullURL))
 
 								// Create a headless requester with the shared browser for screenshot
 								screenshotRequester := &headless.Requester{
-									Browser:                    sharedBrowser,
+									Browser:                    sharedRequester.Browser,
 									TimeoutSeconds:             config.Timeout,
 									MinDOMStabalizeTimeSeconds: config.HeadlessConfig.MinDomStabalizeTime,
 								}

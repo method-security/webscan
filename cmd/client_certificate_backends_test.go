@@ -125,7 +125,7 @@ func TestNucleiClientCertificateHTTPAndRaw(t *testing.T) {
 			TemplateFS: []fs.FS{fstest.MapFS{"mtls.yaml": &fstest.MapFile{Data: []byte(template)}}},
 			Timeout:    5, GlobalTimeout: 20, Threads: 1,
 		}
-		results, err := nucleirunner.Run(ctx, cfg, nucleireport.NewBuilder(cfg.Targets, false))
+		results, err := nucleirunner.Run(ctx, cfg, nucleireport.NewBuilder(cfg.Targets, nil))
 		if os.Getenv("WEBSCAN_NUCLEI_TEST_CA") == "untrusted" {
 			if authenticated.Load() != 0 || len(results) != 0 {
 				t.Fatalf("raw=%v: untrusted server was accepted", raw)

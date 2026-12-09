@@ -158,3 +158,17 @@ func equal(a []string, b []string) bool {
 	}
 	return true
 }
+
+func TestAnchoredScopeFields(t *testing.T) {
+	if domains, cidrs := utils.AnchoredScopeFields(nil, nil, "https://www.example.com/"); domains != nil || cidrs != nil {
+		t.Fatalf("expected an unset scope to stay unrestricted, got %v %v", domains, cidrs)
+	}
+	anchor := "https://app.partner-hosted.test/"
+	scope := utils.ScopeOf(utils.AnchoredScopeFields([]string{"example.com"}, nil, anchor))
+	if !utils.HostAllowed(scope, "https://sso.example.com/login", anchor) {
+		t.Error("a seed page redirecting back to the target must be allowed")
+	}
+	if utils.HostAllowed(scope, "https://sso.example.com/login", "https://login.identity.test/") {
+		t.Error("an unseeded host must stay blocked")
+	}
+}

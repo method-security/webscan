@@ -100,6 +100,16 @@ func AnchorScope(anchorURL string) ([]string, []string) {
 	return scope.Domains, scope.Cidrs
 }
 
+// AnchoredScopeFields widens a set scope with anchorURL's host; an unset scope stays unrestricted.
+func AnchoredScopeFields(domains []string, cidrs []string, anchorURL string) ([]string, []string) {
+	scope := ScopeOf(domains, cidrs)
+	if scope == nil {
+		return nil, nil
+	}
+	anchored := ScopeWithAnchor(scope, anchorURL)
+	return anchored.Domains, anchored.Cidrs
+}
+
 // ScopeWithAnchor returns scope widened to include the anchor's host and its subdomains.
 func ScopeWithAnchor(scope *Scope, anchorURL string) *Scope {
 	widened := &Scope{Domains: []string{}, Cidrs: []string{}}

@@ -53,11 +53,7 @@ func createRequestConfig(rawURL string, config discover.DiscoverWordlistConfig) 
 		},
 	}
 	// Anchored on the crawl target, not the page, so a page redirecting to the target's apex still lands.
-	var scopeDomains, scopeCidrs []string
-	if scope := utils.ScopeOf(config.ScopeDomains, config.ScopeCidrs); scope != nil {
-		anchored := utils.ScopeWithAnchor(scope, config.Target)
-		scopeDomains, scopeCidrs = anchored.Domains, anchored.Cidrs
-	}
+	scopeDomains, scopeCidrs := utils.AnchoredScopeFields(config.ScopeDomains, config.ScopeCidrs, config.Target)
 	return common.SendHttpRequestConfig{
 		Request:       httpReq,
 		MaxRedirects:  10,

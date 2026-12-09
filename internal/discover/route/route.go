@@ -144,13 +144,15 @@ func createSendHTTPRequestConfigWithQuery(ctx context.Context, baseURL, path str
 	// Capture console logs and page cookies on headless captures to match the
 	// page-capture output contract; the standard transport ignores both flags.
 	captureBrowserArtifacts := config.RequestMethod == common.RequestMethodHeadless
+	// Anchored on the crawl target, not the page, so a spidered page redirecting back to the target still lands.
+	scopeDomains, scopeCidrs := utils.AnchoredScopeFields(config.ScopeDomains, config.ScopeCidrs, config.Target)
 	sendConfig := common.SendHttpRequestConfig{
 		Request:            &request,
 		MaxRedirects:       config.MaxRedirects,
 		VerifyTls:          config.VerifyTls,
 		Timeout:            config.Timeout,
-		ScopeDomains:       config.ScopeDomains,
-		ScopeCidrs:         config.ScopeCidrs,
+		ScopeDomains:       scopeDomains,
+		ScopeCidrs:         scopeCidrs,
 		UserAgent:          config.UserAgent,
 		RequestMethod:      config.RequestMethod,
 		HeadlessConfig:     config.HeadlessConfig,

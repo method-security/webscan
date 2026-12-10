@@ -25,6 +25,7 @@ import (
 	javascripthelpers "github.com/Method-Security/webscan/internal/enumerate/javascript/helpers"
 	// External
 	svc1log "github.com/palantir/witchcraft-go-logging/wlog/svclog/svc1log"
+	"golang.org/x/net/publicsuffix"
 )
 
 // artifact is private collection state. Only url, kind and sizeBytes are projected into the signal.
@@ -430,9 +431,14 @@ func (c *collector) analyze(config enumerate.EnumerateJavascriptConfig) analysis
 				bucket.remote = append(bucket.remote, current)
 			}
 
+			vendor := c.isVendorScript(owner, current.url)
 			// Cloned because rooting rewrites the endpoint, and an artifact two applications share
 			// roots against a different base for each of them.
 			for _, endpoint := range found.Endpoints {
+				// A relative literal in a vendor script is the vendor's own path, not one the loader serves.
+				if vendor && endpoint.BaseURL == "" {
+					continue
+				}
 				bucket.endpoints = append(bucket.endpoints, endpoint.Clone())
 			}
 			bucket.secrets = append(bucket.secrets, found.Secrets...)
@@ -574,6 +580,36 @@ func hasFileEnding(raw string) bool {
 		}
 	}
 	return hasLetter
+}
+
+// isVendorScript reports a script served from outside both the scan's scope and the loader's registrable domain.
+func (c *collector) isVendorScript(owner string, scriptURL string) bool {
+	if utils.IsHostInScope(owner, scriptURL) || c.inScope(scriptURL) {
+		return false
+	}
+	return !sameRegistrableDomain(owner, scriptURL)
+}
+
+// sameRegistrableDomain reports two URLs whose hosts share an eTLD+1, or are the same IP.
+func sameRegistrableDomain(a string, b string) bool {
+	hostA, hostB := hostnameOf(a), hostnameOf(b)
+	if hostA == "" || hostB == "" {
+		return false
+	}
+	if hostA == hostB {
+		return true
+	}
+	domainA, errA := publicsuffix.EffectiveTLDPlusOne(hostA)
+	domainB, errB := publicsuffix.EffectiveTLDPlusOne(hostB)
+	return errA == nil && errB == nil && domainA == domainB
+}
+
+func hostnameOf(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
 }
 
 // inScope reports a URL served by a target's host or a subdomain of it.

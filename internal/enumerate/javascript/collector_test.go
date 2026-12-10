@@ -380,6 +380,45 @@ func TestAnalyzeRootsRelativePathsAgainstTheOwningApplication(t *testing.T) {
 	}
 }
 
+func TestAnalyzeIgnoresRelativePathsInAVendorScript(t *testing.T) {
+	scripts := func(c *collector) {
+		app := []string{"https://app.example.com"}
+		c.analyzed("https://cdn.vendor.net/sdk.js", enumerate.JavascriptArtifactKindEntry,
+			`fetch("/consent/v2/collect");fetch("https://app.example.com/api/v1/orders.json");`, app)
+		c.analyzed("https://static.example.com/app.js", enumerate.JavascriptArtifactKindEntry,
+			`fetch("/api/v1/users");`, app)
+	}
+	paths := func(c *collector) map[string]bool {
+		out := map[string]bool{}
+		for _, application := range c.analyze(enumerate.EnumerateJavascriptConfig{}).applications {
+			if application.BaseUrl != "https://app.example.com" {
+				continue
+			}
+			for _, endpoint := range application.Endpoints {
+				out[endpoint.Path] = true
+			}
+		}
+		return out
+	}
+
+	scoped := testCollector(0)
+	scoped.config.ScopeDomains = []string{"app.example.com"}
+	scripts(scoped)
+	got := paths(scoped)
+	if got["/consent/v2/collect"] {
+		t.Fatalf("expected the vendor script's relative path to be dropped, got %v", got)
+	}
+	if !got["/api/v1/orders.json"] || !got["/api/v1/users"] {
+		t.Fatalf("expected the vendor's absolute in-scope URL and the first-party CDN path, got %v", got)
+	}
+
+	unscoped := testCollector(0)
+	scripts(unscoped)
+	if got := paths(unscoped); !got["/consent/v2/collect"] {
+		t.Fatalf("expected an unscoped run to keep every script's paths, got %v", got)
+	}
+}
+
 func TestAnalyzeAttachesPathParamExamplesAcrossRootRelativeAndAbsoluteSiblings(t *testing.T) {
 	c := testCollector(0)
 	c.analyzed("https://app.example.com/main.js", enumerate.JavascriptArtifactKindEntry,

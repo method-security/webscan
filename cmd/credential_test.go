@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"crypto/tls"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,20 +15,22 @@ import (
 )
 
 func TestCredentialCommand(t *testing.T) {
-	for _, redirect := range []bool{false, true} {
-		t.Run(map[bool]string{false: "live", true: "redirect"}[redirect], func(t *testing.T) {
+	for _, scenario := range []string{"live", "redirect", "out-of-scope"} {
+		t.Run(scenario, func(t *testing.T) {
 			var calls atomic.Int32
-			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
 				if r.URL.Path != "/gitlab/api/v4/user" || r.Header.Get("Authorization") != "Bearer fixture-token" {
 					t.Error("unexpected credential request")
 				}
-				if redirect {
+				if scenario == "redirect" {
 					http.Redirect(w, r, "/signin", http.StatusFound)
 					return
 				}
 				_, _ = io.WriteString(w, `{"id":5,"username":"fixture"}`)
 			}))
+			server.TLS = &tls.Config{ClientAuth: tls.RequireAnyClientCert, MinVersion: tls.VersionTLS12}
+			server.StartTLS()
 			defer server.Close()
 			old := http.DefaultTransport
 			http.DefaultTransport = server.Client().Transport
@@ -37,8 +40,12 @@ func TestCredentialCommand(t *testing.T) {
 			app.InitRootCommand()
 			app.InitPentestCommand()
 			app.RootCmd.PersistentPostRunE = nil
-			args := []string{"pentest", "credential", "gitlab", "--gitlab-origin", server.URL + "/gitlab", "--candidate-reference", "fixture"}
-			if !redirect {
+			allowed := server.URL
+			if scenario == "out-of-scope" {
+				allowed = "https://elsewhere.example"
+			}
+			args := []string{"pentest", "credential", "gitlab", "--gitlab-origin", server.URL + "/gitlab", "--candidate-reference", "fixture", "--client-pem", clientPEM(t), "--client-certificate-targets", allowed}
+			if scenario == "live" {
 				if err := os.Unsetenv(credential.CandidateEnv); err != nil {
 					t.Fatal(err)
 				}
@@ -53,10 +60,14 @@ func TestCredentialCommand(t *testing.T) {
 				t.Fatalf("missing credential check report: %T", app.OutputSignal.Content)
 			}
 			want := credential.Live
-			if redirect {
+			wantCalls := int32(1)
+			if scenario == "out-of-scope" {
+				wantCalls = 0
+			}
+			if scenario != "live" {
 				want = credential.Unknown
 			}
-			if calls.Load() != 1 || report.Result.Status != want || *report.Config.Source != "fixture" {
+			if calls.Load() != wantCalls || report.Result.Status != want || *report.Config.Source != "fixture" {
 				t.Fatalf("calls=%d status=%s", calls.Load(), report.Result.Status)
 			}
 		})

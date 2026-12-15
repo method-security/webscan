@@ -13,6 +13,8 @@ builds:
     main: .
     tags:
       - netgo
+      # Keep user lookup out of glibc/NSS in statically linked Linux binaries.
+      - osusergo
     binary: webscan
     ldflags:
       - -s -w

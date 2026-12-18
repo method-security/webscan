@@ -7,6 +7,7 @@ import (
 	"fmt"
 	stdlog "log"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -30,8 +31,7 @@ import (
 )
 
 // InitializeBrowser starts a headless browser instance and establishes connection.
-// If a browser path is specified and exists, it uses that binary. Otherwise it
-// falls back to rod's auto-download, which fetches a compatible Chromium to ~/.cache/rod/browser/.
+// Prefer the configured browser, then an installed browser, then a cached or downloaded browser.
 func (b *Requester) InitializeBrowser(ctx context.Context) error {
 	log := svc1log.FromContext(ctx)
 	if err := ctx.Err(); err != nil {
@@ -44,12 +44,14 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 			log.Info("Using specified browser binary", svc1log.SafeParam("path", *b.PathToBrowser))
 			binPath = *b.PathToBrowser
 		} else {
-			log.Warn("Specified browser path not found, falling back to rod auto-download",
+			log.Warn("Specified browser path not found, searching for an installed browser",
 				svc1log.SafeParam("path", *b.PathToBrowser))
 		}
 	} else {
 		log.Info("No browser path specified, rod will auto-detect or download Chromium")
 	}
+
+	binPath = installedBrowserPath(binPath, launcher.LookPath)
 
 	// When no valid binary is available, resolve (and possibly download) one
 	// ourselves so that download progress goes to stderr instead of stdout.
@@ -60,6 +62,7 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 		defer dlCancel()
 
 		browser := launcher.NewBrowser()
+		configureBrowserDownload(browser, runtime.GOOS, runtime.GOARCH)
 		browser.Logger = stdlog.New(os.Stderr, "[launcher.Browser]", stdlog.LstdFlags)
 		browser.Context = dlCtx
 

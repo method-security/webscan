@@ -6,16 +6,6 @@ import (
 	"github.com/go-rod/rod/lib/launcher"
 )
 
-func installedBrowserPath(configured string, lookPath func() (string, bool)) string {
-	if configured != "" {
-		return configured
-	}
-	if path, found := lookPath(); found {
-		return path
-	}
-	return ""
-}
-
 func configureBrowserDownload(browser *launcher.Browser, goos, goarch string) {
 	if goos != "linux" || goarch != "arm64" {
 		return

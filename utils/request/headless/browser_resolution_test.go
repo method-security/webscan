@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -13,31 +14,7 @@ import (
 	"github.com/go-rod/rod/lib/proto"
 )
 
-func TestInstalledBrowserPath(t *testing.T) {
-	t.Run("explicit browser takes precedence", func(t *testing.T) {
-		got := installedBrowserPath("/configured/chrome", func() (string, bool) {
-			t.Fatal("must not search when a configured browser exists")
-			return "", false
-		})
-		if got != "/configured/chrome" {
-			t.Fatalf("unexpected browser: %q", got)
-		}
-	})
-	t.Run("installed browser avoids download", func(t *testing.T) {
-		got := installedBrowserPath("", func() (string, bool) { return "/usr/bin/chromium", true })
-		if got != "/usr/bin/chromium" {
-			t.Fatalf("unexpected browser: %q", got)
-		}
-	})
-	t.Run("missing browser requires download", func(t *testing.T) {
-		got := installedBrowserPath("", func() (string, bool) { return "", false })
-		if got != "" {
-			t.Fatalf("unexpected browser: %q", got)
-		}
-	})
-}
-
-// Run explicitly in a Linux ARM64 container without an installed browser.
+// Run explicitly in a Linux ARM64 container with Chromium runtime libraries.
 // This exercises the real download, archive layout, executable and CDP connection.
 func TestBrowserDownloadARM64Integration(t *testing.T) {
 	if os.Getenv("WEBSCAN_TEST_BROWSER_DOWNLOAD") != "1" {
@@ -46,9 +23,15 @@ func TestBrowserDownloadARM64Integration(t *testing.T) {
 	if runtime.GOOS != "linux" || runtime.GOARCH != "arm64" {
 		t.Fatal("requires Linux ARM64")
 	}
-	if path, found := launcher.LookPath(); found {
-		t.Fatalf("remove installed browser before testing download: %s", path)
+	// Finding an executable is not proof that it works with Rod (for example,
+	// Snap Chromium). An unusable browser on PATH must not block the download.
+	binDir := t.TempDir()
+	marker := filepath.Join(binDir, "invoked")
+	t.Setenv("WEBSCAN_BROWSER_TEST_MARKER", marker)
+	if err := os.WriteFile(filepath.Join(binDir, "chrome"), []byte("#!/bin/sh\ntouch \"$WEBSCAN_BROWSER_TEST_MARKER\"\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
 	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	previous := launcher.DefaultBrowserDir
 	launcher.DefaultBrowserDir = t.TempDir()
 	t.Cleanup(func() { launcher.DefaultBrowserDir = previous })
@@ -77,6 +60,9 @@ func TestBrowserDownloadARM64Integration(t *testing.T) {
 	}
 	if info.Title != "ARM64 browser works" {
 		t.Fatalf("unexpected rendered page title: %q", info.Title)
+	}
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("unexpected invocation of browser on PATH: %v", err)
 	}
 }
 

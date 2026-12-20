@@ -31,7 +31,7 @@ import (
 )
 
 // InitializeBrowser starts a headless browser instance and establishes connection.
-// Prefer the configured browser, then an installed browser, then a cached or downloaded browser.
+// Prefer the configured browser, then a cached or downloaded browser.
 func (b *Requester) InitializeBrowser(ctx context.Context) error {
 	log := svc1log.FromContext(ctx)
 	if err := ctx.Err(); err != nil {
@@ -44,14 +44,12 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 			log.Info("Using specified browser binary", svc1log.SafeParam("path", *b.PathToBrowser))
 			binPath = *b.PathToBrowser
 		} else {
-			log.Warn("Specified browser path not found, searching for an installed browser",
+			log.Warn("Specified browser path not found, falling back to rod auto-download",
 				svc1log.SafeParam("path", *b.PathToBrowser))
 		}
 	} else {
-		log.Info("No browser path specified, rod will auto-detect or download Chromium")
+		log.Info("No browser path specified, using cached or downloaded Chromium")
 	}
-
-	binPath = installedBrowserPath(binPath, launcher.LookPath)
 
 	// When no valid binary is available, resolve (and possibly download) one
 	// ourselves so that download progress goes to stderr instead of stdout.

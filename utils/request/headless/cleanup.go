@@ -20,6 +20,12 @@ func (b *Requester) Close(ctx context.Context) {
 		return
 	}
 	defer func() { b.Browser = nil; b.launcher = nil; b.ownsBrowser = false }()
+	defer func() {
+		if b.libraryCleanup != nil {
+			b.libraryCleanup()
+			b.libraryCleanup = nil
+		}
+	}()
 	// The capture context may already have expired. Give shutdown its own budget.
 	cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

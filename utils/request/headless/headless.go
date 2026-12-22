@@ -75,6 +75,13 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 	defer launchCancel()
 
 	launch := launcher.New().Headless(true).Bin(binPath).NoSandbox(true).Context(launchCtx)
+	libraryEnv, libraryCleanup, err := embeddedBrowserLibraryEnvironment()
+	if err != nil {
+		return fmt.Errorf("prepare embedded browser libraries: %w", err)
+	}
+	if libraryEnv != nil {
+		launch.Env(libraryEnv...)
+	}
 	if proxyServer := b.proxyServer(); proxyServer != "" {
 		log.Info("Using headless browser proxy", svc1log.SafeParam("proxy", proxyServer))
 		launch.Proxy(proxyServer)
@@ -86,10 +93,12 @@ func (b *Requester) InitializeBrowser(ctx context.Context) error {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cleanupCancel()
 		cleanupErr := cleanupFailedLaunch(cleanupCtx, launch)
+		libraryCleanup()
 		return errors.Join(fmt.Errorf("browser launch failed: %w", err), cleanupErr)
 	}
 
 	b.launcher = launch
+	b.libraryCleanup = libraryCleanup
 	b.ownsBrowser = true
 	b.Browser = rod.New().ControlURL(browserURL).Context(ctx)
 	err = b.Browser.Connect()

@@ -21,6 +21,7 @@ type Requester struct {
 	SocksProxy                 string
 	ownsBrowser                bool
 	launcher                   *launcher.Launcher
+	libraryCleanup             func()
 }
 
 // NewRequester creates a new Requester with the given timeout and headless configuration.

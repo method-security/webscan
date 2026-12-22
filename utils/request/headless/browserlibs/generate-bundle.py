@@ -3,7 +3,7 @@
 
 Requires Docker and authentication to the Courier ECR registry. Installs packages
 only in a disposable donor container, never on the host or a production worker.
-Package versions are experimental; repositories must still serve these versions.
+Package versions are pinned; repositories must still serve these versions.
 """
 
 from pathlib import Path

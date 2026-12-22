@@ -1,6 +1,6 @@
-# Local ARM64 browser-library experiment
+# Embedded Chromium libraries for ARM64
 
-This is an opt-in prototype, not a release-ready dependency distribution. Build
+This library bundle is opt-in and currently targets the ARM64 Courier runtime. Build
 with `-tags browserlibs` on Linux ARM64. Other builds retain the existing behavior.
 
 The bundle contains 47 shared libraries missing from Courier 0.1.38, two Open Sans
@@ -41,11 +41,11 @@ inspection showed that library-only screenshots lacked text.
 - Final archive: 9,001,942 bytes (8.59 MiB).
 - Extracted payload: 25,199,082 bytes (24.03 MiB).
 - Baseline binary: 217,784,336 bytes.
-- Experimental binary: 226,791,624 bytes.
+- Bundled binary: 226,791,624 bytes.
 - Increase: 9,007,288 bytes (8.59 MiB / 4.14%).
 - Witness: HTTP 200, title `Embedded libraries work`, rendered body marker
   `JS_RENDERED_OK`, PNG screenshot 10,716 bytes, no report errors.
-- Linux ARM64 headless package tests pass with the experimental build tag.
+- Linux ARM64 headless package tests pass with the browserlibs build tag.
 - Spider: HEADLESS crawl discovered `/next.html`, with no report errors.
 - Full `./godelw verify` passed (lint, formatting, module/license checks, build,
   and repository tests). This default check does not exercise the opt-in Linux
@@ -54,14 +54,14 @@ inspection showed that library-only screenshots lacked text.
   still had no system libgobject installed and ran as UID 65532 throughout.
 
 Local binaries, fixture, reports, screenshots, and verification logs are under
-`/tmp/webscan-library-test`. They are experiment artifacts, not production deployment.
+`/tmp/webscan-library-test`. These local artifacts have not been deployed to production.
 
 ## Build and exercise
 
 Generate the ignored library archive first (Docker and ECR authentication required):
 
 ```sh
-python3 utils/request/headless/experimental/generate-bundle.py
+python3 utils/request/headless/browserlibs/generate-bundle.py
 ```
 
 The script uses a disposable donor, records the resolved package versions, and

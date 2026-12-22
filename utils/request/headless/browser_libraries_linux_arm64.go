@@ -14,10 +14,10 @@ import (
 	"strings"
 )
 
-// Experimental bundle for the Wolfi Courier 0.1.38 ARM64 runtime only.
+// Library bundle for the Wolfi Courier 0.1.38 ARM64 runtime only.
 // Build with -tags browserlibs; normal releases do not include this archive.
 //
-//go:embed experimental/libraries.tar.gz
+//go:embed browserlibs/libraries.tar.gz
 var browserLibraries []byte
 
 func embeddedBrowserLibraryEnvironment() ([]string, func(), error) {
